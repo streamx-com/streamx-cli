@@ -855,4 +855,7 @@ public interface MessageProvider {
   @Message(id = 433, value = "Not authorized. The personal access token in "
       + "STREAMX_PLATFORM_TOKEN is invalid or has been revoked")
   String platformTokenUnauthorized();
+
+  @Message(id = 434, value = "No quota items found")
+  String projectQuotaItemsListEmpty();
 }
