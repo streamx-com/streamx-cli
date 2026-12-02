@@ -84,10 +84,21 @@ public class ProjectsApi {
     return clients.call(() -> statusApi.status(orgId, projectId, null, null), ProjectStatus.class);
   }
 
-  public List<ProjectQuotaItem> quota(String orgId, String projectId) {
+  public List<ProjectQuotaItem> quotaItems(String orgId, String projectId) {
     return clients.callList(
         () -> api.listQuotaItems(orgId, projectId, null, null), ProjectQuotaItem.class)
         .stream()
+        .sorted(Comparator.comparing(
+            ProjectQuotaItem::getName, Comparator.nullsLast(String::compareTo)))
+        .toList();
+  }
+
+  public List<ProjectQuotaItem> quotaItemsAtLimit(String orgId, String projectId) {
+    return clients.callList(
+            () -> api.listQuotaItems(orgId, projectId, null, null), ProjectQuotaItem.class)
+        .stream()
+        .filter((quotaItem) ->
+            Integer.parseInt(quotaItem.getUsed()) >= Integer.parseInt(quotaItem.getMax()))
         .sorted(Comparator.comparing(
             ProjectQuotaItem::getName, Comparator.nullsLast(String::compareTo)))
         .toList();

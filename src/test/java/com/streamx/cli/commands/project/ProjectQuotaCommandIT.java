@@ -12,6 +12,7 @@ import java.io.IOException;
 import java.io.OutputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 import java.util.Properties;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -54,13 +55,15 @@ class ProjectQuotaCommandIT extends CliBaseIT {
 
   @Test
   void shouldShowProjectQuotaItems() throws Exception {
-    ProcessResult result = exec("project", "quota", PROJECT, "--org", ORG);
+    ProcessResult result = exec("project", "quota", "list", PROJECT, "--org", ORG);
 
     result.assertSuccess();
     assertThat(platform.getRequests()).containsExactly("GET " + QUOTA_PATH);
-    assertThat(result.stdout()).contains("NAME", "USED", "MAX");
-    assertThat(result.stdout()).contains("count/clusteritems.streamx.com", "3", "4");
-    assertThat(result.stdout()).contains("count/serviceunititems.streamx.com", "4", "100");
+    assertThat(result.stdout()).contains("NAME", "USED", "MAX", "STATUS");
+    assertThat(quotaRows(result)).contains(
+        List.of("count/clusteritems.streamx.com", "4", "4", "Limit reached"),
+        List.of("count/configmapitems.streamx.com", "6", "5", "Limit reached"),
+        List.of("count/serviceunititems.streamx.com", "4", "100", "Within limit"));
   }
 
   @Test
@@ -68,20 +71,22 @@ class ProjectQuotaCommandIT extends CliBaseIT {
     exec("context", "org", "use", ORG).assertSuccess();
     exec("context", "project", "use", PROJECT).assertSuccess();
 
-    ProcessResult result = exec("project", "quota");
+    ProcessResult result = exec("project", "quota", "list");
 
     result.assertSuccess();
     assertThat(platform.getRequests()).containsExactly("GET " + QUOTA_PATH);
-    assertThat(result.stdout()).contains("NAME", "USED", "MAX");
-    assertThat(result.stdout()).contains("count/clusteritems.streamx.com", "3", "4");
-    assertThat(result.stdout()).contains("count/serviceunititems.streamx.com", "4", "100");
+    assertThat(result.stdout()).contains("NAME", "USED", "MAX", "STATUS");
+    assertThat(quotaRows(result)).contains(
+        List.of("count/clusteritems.streamx.com", "4", "4", "Limit reached"),
+        List.of("count/configmapitems.streamx.com", "6", "5", "Limit reached"),
+        List.of("count/serviceunititems.streamx.com", "4", "100", "Within limit"));
   }
 
   @Test
   void shouldShowMessageWhenProjectHasNoQuotaItems() throws Exception {
     platform.returnNoQuotaItems();
 
-    ProcessResult result = exec("project", "quota", PROJECT, "--org", ORG);
+    ProcessResult result = exec("project", "quota", "list", PROJECT, "--org", ORG);
 
     result.assertSuccess();
     assertThat(platform.getRequests()).containsExactly("GET " + QUOTA_PATH);
@@ -89,16 +94,55 @@ class ProjectQuotaCommandIT extends CliBaseIT {
   }
 
   @Test
-  void shouldShowProjectQuotaAsJson() throws Exception {
-    ProcessResult result = exec("project", "quota", PROJECT, "--org", ORG, "--output", "json");
+  void shouldShowOnlyQuotaItemsAtOrAboveTheirLimits() throws Exception {
+    ProcessResult result = exec("project", "quota", "list", PROJECT, "--org", ORG, "--at-limit");
 
     result.assertSuccess();
+    assertThat(platform.getRequests()).containsExactly("GET " + QUOTA_PATH);
+    assertThat(result.stdout()).contains("NAME", "USED", "MAX");
+    assertThat(quotaRows(result)).contains(
+        List.of("count/clusteritems.streamx.com", "4", "4"),
+        List.of("count/configmapitems.streamx.com", "6", "5"));
+    assertThat(result.stdout()).doesNotContain("STATUS", "count/serviceunititems.streamx.com");
+  }
+
+  @Test
+  void shouldShowMessageWhenNoQuotaItemsHaveReachedTheirLimits() throws Exception {
+    platform.returnQuotaItems("""
+        [
+          {"name":"count/serviceunititems.streamx.com","used":"4","max":"100"},
+          {"name":"count/clusteritems.streamx.com","used":"3","max":"4"}
+        ]
+        """);
+
+    ProcessResult result = exec("project", "quota", "list", PROJECT, "--org", ORG, "--at-limit");
+
+    result.assertSuccess();
+    assertThat(platform.getRequests()).containsExactly("GET " + QUOTA_PATH);
+    assertThat(result.stdout().strip()).isEqualTo(msg.projectQuotaItemsLimitsNotReached());
+  }
+
+  @Test
+  void shouldShowProjectQuotaAsJson() throws Exception {
+    ProcessResult result = exec("project", "quota", "list", PROJECT, "--org", ORG,
+        "--output", "json");
+
+    result.assertSuccess();
+    assertThat(platform.getRequests()).containsExactly("GET " + QUOTA_PATH);
     ObjectMapper mapper = new ObjectMapper();
     assertThat(mapper.readTree(result.stdout())).isEqualTo(mapper.readTree("""
         [
-          {"name":"count/clusteritems.streamx.com","used":"3","max":"4"},
+          {"name":"count/clusteritems.streamx.com","used":"4","max":"4"},
+          {"name":"count/configmapitems.streamx.com","used":"6","max":"5"},
           {"name":"count/serviceunititems.streamx.com","used":"4","max":"100"}
         ]
         """));
+  }
+
+  private static List<List<String>> quotaRows(ProcessResult result) {
+    return result.stdout().lines()
+        .skip(1)
+        .map(row -> List.of(row.split(" {2,}")))
+        .toList();
   }
 }

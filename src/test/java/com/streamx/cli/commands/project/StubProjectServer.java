@@ -23,7 +23,13 @@ public class StubProjectServer implements AutoCloseable {
   private volatile boolean repositoryConnected = true;
   private volatile boolean sshKeyExists;
   private volatile boolean noClusters;
-  private volatile boolean noQuotaItems;
+  private volatile String quotaItems = """
+      [
+        {"name":"count/serviceunititems.streamx.com","used":"4","max":"100"},
+        {"name":"count/clusteritems.streamx.com","used":"4","max":"4"},
+        {"name":"count/configmapitems.streamx.com","used":"6","max":"5"}
+      ]
+      """;
 
   public StubProjectServer() throws IOException {
     this.server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
@@ -61,7 +67,11 @@ public class StubProjectServer implements AutoCloseable {
   }
 
   public void returnNoQuotaItems() {
-    this.noQuotaItems = true;
+    returnQuotaItems("[]");
+  }
+
+  public void returnQuotaItems(String quotaItems) {
+    this.quotaItems = quotaItems;
   }
 
   public void returnNoRepository() {
@@ -97,12 +107,7 @@ public class StubProjectServer implements AutoCloseable {
     } else if (path.endsWith("/clusters")) {
       handleClusters(exchange, method);
     } else if (path.endsWith("/quota") && "GET".equals(method)) {
-      respond(exchange, 200, noQuotaItems ? "[]" : """
-          [
-            {"name":"count/serviceunititems.streamx.com","used":"4","max":"100"},
-            {"name":"count/clusteritems.streamx.com","used":"3","max":"4"}
-          ]
-          """);
+      respond(exchange, 200, quotaItems);
     } else if (path.endsWith("/projects")) {
       handleCollection(exchange, method, body);
     } else {
