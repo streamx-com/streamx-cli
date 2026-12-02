@@ -296,41 +296,23 @@ class ProjectCommandIT extends CliBaseIT {
 
     result.assertSuccess();
     assertThat(platform.getRequests())
-        .containsExactly("GET /api/v1/organizations/" + ORG + "/projects/so-org-web-a1b2c/status");
+        .containsExactly("GET /api/v1/organizations/" + ORG
+            + "/projects/so-org-web-a1b2c/deployment/status");
     assertThat(result.stdout()).contains("state = Pending");
     assertThat(result.stdout()).contains("Ready", "Deployed", "web is running");
   }
 
-  @Test
-  void shouldListPendingChanges() throws Exception {
-    ProcessResult result = exec("project", "pending-changes", "so-org-web-a1b2c", "--org", ORG);
-
-    result.assertSuccess();
-    assertThat(platform.getRequests()).containsExactly(
-        "GET /api/v1/organizations/" + ORG + "/projects/so-org-web-a1b2c/changes/pending");
-    assertThat(result.stdout()).contains("web will be created", "image: nginx", "replicas: 2");
-  }
-
-  @Test
-  void shouldReportNoPendingChanges() throws Exception {
-    platform.failWith(200, "[]");
-
-    ProcessResult result = exec("project", "pending-changes", "so-org-web-a1b2c", "--org", ORG);
-
-    result.assertSuccess();
-    assertThat(result.stdout()).contains(msg.projectPendingChangesEmpty());
-  }
-
   /**
-   * A crafted project id must stay one path segment. Unencoded, "so-x/status" would route to the
-   * status endpoint instead of delete; the raw path is asserted because getPath() decodes it.
+   * A crafted project id must stay one path segment. Unencoded, "so-x/deployment/status"
+   * would route to the status endpoint instead of delete;
+   * the raw path is asserted because getPath() decodes it.
    */
   @Test
   void shouldEncodeProjectIdIntoASinglePathSegment() throws Exception {
-    exec("project", "delete", "-f", "so-x/status", "--org", ORG);
+    exec("project", "delete", "-f", "so-x/deployment/status", "--org", ORG);
 
     assertThat(platform.getRawRequests()).containsExactly(
-        "DELETE /api/v1/organizations/" + ORG + "/projects/so-x%2Fstatus");
+        "DELETE /api/v1/organizations/" + ORG + "/projects/so-x%2Fdeployment%2Fstatus");
   }
 
   @Test

@@ -23,6 +23,13 @@ public class StubProjectServer implements AutoCloseable {
   private volatile boolean repositoryConnected = true;
   private volatile boolean sshKeyExists;
   private volatile boolean noClusters;
+  private volatile String quotaItems = """
+      [
+        {"name":"count/serviceunititems.streamx.com","used":"4","max":"100"},
+        {"name":"count/clusteritems.streamx.com","used":"4","max":"4"},
+        {"name":"count/configmapitems.streamx.com","used":"6","max":"5"}
+      ]
+      """;
 
   public StubProjectServer() throws IOException {
     this.server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
@@ -59,6 +66,14 @@ public class StubProjectServer implements AutoCloseable {
     this.noClusters = true;
   }
 
+  public void returnNoQuotaItems() {
+    returnQuotaItems("[]");
+  }
+
+  public void returnQuotaItems(String quotaItems) {
+    this.quotaItems = quotaItems;
+  }
+
   public void returnNoRepository() {
     this.repositoryConnected = false;
   }
@@ -82,19 +97,17 @@ public class StubProjectServer implements AutoCloseable {
 
     if (path.contains("/repository")) {
       handleRepository(exchange, method, path);
-    } else if (path.endsWith("/status")) {
+    } else if (path.endsWith("/deployment/status")) {
       respond(exchange, 200, """
           {"state":"Pending","statuses":[
             {"state":"Ready","reason":"Deployed","message":"web is running"},
             {"state":"Pending","reason":"Scaling","message":"api starting"}
           ]}
           """);
-    } else if (path.endsWith("/changes/pending")) {
-      respond(exchange, 200, """
-          [{"message":"web will be created","details":["image: nginx","replicas: 2"]}]
-          """);
     } else if (path.endsWith("/clusters")) {
       handleClusters(exchange, method);
+    } else if (path.endsWith("/quota") && "GET".equals(method)) {
+      respond(exchange, 200, quotaItems);
     } else if (path.endsWith("/projects")) {
       handleCollection(exchange, method, body);
     } else {
