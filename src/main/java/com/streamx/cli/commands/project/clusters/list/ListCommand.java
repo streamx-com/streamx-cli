@@ -18,7 +18,7 @@ import picocli.CommandLine;
 
 @CommandLine.Command(
     name = "list",
-    header = "List clusters enabled for the project in the live configuration"
+    header = "List clusters enabled for the project"
 )
 public class ListCommand extends AbstractCommand<List<Cluster>> {
 
