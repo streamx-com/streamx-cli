@@ -89,6 +89,17 @@ public class StubProjectServer implements AutoCloseable {
             {"state":"Pending","reason":"Scaling","message":"api starting"}
           ]}
           """);
+    } else if ("GET".equals(method) && path.endsWith("/config/changes")) {
+      respond(exchange, 200, """
+          {"present":true,"staged":{"domains":["new.example.com"]},"differences":[
+            {"operation":"replace","path":"/domains","before":["old.example.com"],
+             "after":["new.example.com"]}
+          ]}
+          """);
+    } else if ("POST".equals(method) && path.endsWith("/config/changes/apply")) {
+      respond(exchange, 200, "{\"generation\":8}");
+    } else if ("DELETE".equals(method) && path.endsWith("/config/changes")) {
+      respond(exchange, 204, "");
     } else if ("PATCH".equals(method) && path.contains("/clusters/")) {
       String clusterId = path.substring(path.lastIndexOf('/') + 1);
       if (List.of("processing-eu-central", "edge-us-east").contains(clusterId)) {

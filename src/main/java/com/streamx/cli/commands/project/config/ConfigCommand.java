@@ -1,0 +1,34 @@
+package com.streamx.cli.commands.project.config;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.streamx.cli.platform.PlatformContext;
+import com.streamx.cli.platform.ProjectConfigApi;
+import picocli.CommandLine;
+
+@CommandLine.Command(
+    name = "config",
+    header = "Show project configuration",
+    subcommands = ConfigChangesCommand.class
+)
+public class ConfigCommand extends ConfigRequestCommand {
+
+  @CommandLine.ArgGroup
+  ConfigView view;
+
+  static class ConfigView {
+
+    @CommandLine.Option(names = "--live", description = "Show live configuration (default)")
+    boolean live;
+
+    @CommandLine.Option(names = "--desired", description = "Show desired configuration")
+    boolean desired;
+  }
+
+  @Override
+  JsonNode request(ProjectConfigApi api, PlatformContext.OrgProject context) {
+    if (view != null && view.desired) {
+      return api.desired(context.org(), context.project());
+    }
+    return api.live(context.org(), context.project());
+  }
+}

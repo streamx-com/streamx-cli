@@ -23,8 +23,8 @@ class ProjectCommandIT extends CliBaseIT {
 
   private static final String ORG = "so-testorg";
   private static final String PROJECT_ID = "so-org-web-a1b2c";
-  private static final String DEPLOYMENT_PATH =
-      "/api/v1/organizations/" + ORG + "/projects/" + PROJECT_ID + "/deployment";
+  private static final String CONFIG_PATH =
+      "/api/v1/organizations/" + ORG + "/projects/" + PROJECT_ID + "/config";
 
   private StubProjectServer platform;
 
@@ -309,36 +309,40 @@ class ProjectCommandIT extends CliBaseIT {
   }
 
   @Test
-  void shouldShowLiveAndDesiredDeploymentConfiguration() throws Exception {
+  void shouldShowLiveAndDesiredConfiguration() throws Exception {
     platform.failWith(200, """
         {"generation":7,"domains":["example.com"]}
         """);
 
-    ProcessResult live = deployment("live", "-o", "json");
+    ProcessResult live = config("-o", "json");
     live.assertSuccess();
     assertThat(live.stdout()).contains("\"generation\"", "7", "example.com");
 
-    ProcessResult desired = deployment("desired", "-o", "yaml");
+    config("--live").assertSuccess();
+
+    ProcessResult desired = config("--desired", "-o", "yaml");
     desired.assertSuccess();
     assertThat(desired.stdout()).contains("generation: 7", "example.com");
     assertThat(platform.getRequests()).containsExactly(
-        "GET " + DEPLOYMENT_PATH + "/live", "GET " + DEPLOYMENT_PATH + "/desired");
+        "GET " + CONFIG_PATH + "/live",
+        "GET " + CONFIG_PATH + "/live",
+        "GET " + CONFIG_PATH + "/desired");
   }
 
   @Test
-  void shouldUseCurrentProjectForDeploymentCommands() throws Exception {
+  void shouldUseCurrentProjectForConfigCommands() throws Exception {
     exec("context", "org", "use", ORG).assertSuccess();
     exec("context", "project", "use", PROJECT_ID).assertSuccess();
     platform.failWith(200, """
         {"generation":7}
         """);
 
-    exec("project", "deployment", "desired").assertSuccess();
-    assertThat(platform.getRequests()).last().isEqualTo("GET " + DEPLOYMENT_PATH + "/desired");
+    exec("project", "config", "--desired").assertSuccess();
+    assertThat(platform.getRequests()).last().isEqualTo("GET " + CONFIG_PATH + "/desired");
   }
 
   @Test
-  void shouldShowDeploymentDiffAndSendPathAsJsonPointer() throws Exception {
+  void shouldShowConfigChangesAndSendPathAsJsonPointer() throws Exception {
     platform.failWith(200, """
         {"present":true,"staged":{"domains":["new.example.com"]},"differences":[
           {"operation":"replace","path":"/domains","before":["old.example.com"],
@@ -346,17 +350,17 @@ class ProjectCommandIT extends CliBaseIT {
         ]}
         """);
 
-    ProcessResult diff = deployment("diff");
+    ProcessResult diff = config("changes");
     diff.assertSuccess();
     assertThat(diff.stdout()).contains("replace", "/domains",
         "[\"old.example.com\"]", "[\"new.example.com\"]");
 
-    ProcessResult filtered = deployment("diff", "--path", "/domains", "-o", "json");
+    ProcessResult filtered = config("changes", "--filter", "/domains", "-o", "json");
     filtered.assertSuccess();
     assertThat(filtered.stdout()).contains(
         "\"present\"", "true", "\"staged\"", "new.example.com", "\"differences\"");
     assertThat(platform.getRequests()).containsExactly(
-        "GET " + DEPLOYMENT_PATH + "/diff", "POST " + DEPLOYMENT_PATH + "/diff/path");
+        "GET " + CONFIG_PATH + "/changes", "POST " + CONFIG_PATH + "/changes/filter");
     assertThat(platform.getRequestBodies().get(1)).isEqualTo("{\"path\":\"/domains\"}");
   }
 
@@ -365,43 +369,90 @@ class ProjectCommandIT extends CliBaseIT {
     platform.failWith(200, """
         {"present":true,"staged":{},"differences":[]}
         """);
-    ProcessResult empty = deployment("diff");
+    ProcessResult empty = config("changes");
     empty.assertSuccess();
-    assertThat(empty.stdout()).contains(msg.projectDeploymentEmptyDiff());
+    assertThat(empty.stdout()).contains(msg.projectConfigEmptyDiff());
 
     platform.failWith(200, """
         {"present":false,"staged":{},"differences":[]}
         """);
-    ProcessResult absent = deployment("diff");
+    ProcessResult absent = config("changes");
     absent.assertSuccess();
-    assertThat(absent.stdout()).contains(msg.projectDeploymentNoLocalChanges());
+    assertThat(absent.stdout()).contains(msg.projectConfigNoLocalChanges());
+  }
+
+
+  @Test
+  void shouldRejectConflictingConfigViews() throws Exception {
+    config("--live", "--desired").assertExitCode(2);
+    assertThat(platform.getRequests()).isEmpty();
   }
 
   @Test
-  void shouldDiscardAndPushDeploymentChanges() throws Exception {
-    platform.failWith(204, "");
-    deployment("discard").assertSuccess();
-    ProcessResult noPush = deployment("push");
-    noPush.assertSuccess();
-    assertThat(noPush.stdout()).contains(msg.projectDeploymentNothingToPush());
+  void shouldPreviewAndApplyChangesAfterApproval() throws Exception {
+    ProcessResult result = execWithStdin("yes\n", configArgs("changes", "apply"));
 
-    platform.failWith(200, """
-        {"generation":8}
-        """);
-    ProcessResult push = deployment("push");
-    push.assertSuccess();
-    assertThat(push.stdout()).contains(msg.projectDeploymentPushed(8));
+    result.assertSuccess();
+    assertThat(result.stderr()).contains("/domains", msg.projectConfigApplyConfirm());
+    assertThat(result.stderr().indexOf("/domains"))
+        .isLessThan(result.stderr().indexOf(msg.projectConfigApplyConfirm()));
+    assertThat(result.stdout()).contains(msg.projectConfigApplied(8));
     assertThat(platform.getRequests()).containsExactly(
-        "DELETE " + DEPLOYMENT_PATH + "/diff",
-        "POST " + DEPLOYMENT_PATH + "/push",
-        "POST " + DEPLOYMENT_PATH + "/push");
+        "GET " + CONFIG_PATH + "/changes",
+        "POST " + CONFIG_PATH + "/changes/apply");
   }
 
-  private ProcessResult deployment(String command, String... options) throws Exception {
-    var args = new ArrayList<>(
-        List.of("project", "deployment", command, "--org", ORG, "--project", PROJECT_ID));
-    args.addAll(List.of(options));
-    return exec(args.toArray(String[]::new));
+  @Test
+  void shouldPreviewAndDiscardChangesAfterApproval() throws Exception {
+    ProcessResult result = execWithStdin("y\n", configArgs("changes", "discard"));
+
+    result.assertSuccess();
+    assertThat(result.stderr()).contains("/domains", msg.projectConfigDiscardConfirm());
+    assertThat(platform.getRequests()).containsExactly(
+        "GET " + CONFIG_PATH + "/changes",
+        "DELETE " + CONFIG_PATH + "/changes");
+  }
+
+  @Test
+  void shouldCancelApplyWhenApprovalIsDeclined() throws Exception {
+    ProcessResult result = execWithStdin("n\n", configArgs("changes", "apply"));
+
+    result.assertExitCode(1);
+    assertThat(result.stderr()).contains(msg.projectConfigChangesCancelled());
+    assertThat(platform.getRequests()).containsExactly("GET " + CONFIG_PATH + "/changes");
+  }
+
+  @Test
+  void shouldCancelDiscardWhenInputEnds() throws Exception {
+    ProcessResult result = execWithStdin("", configArgs("changes", "discard"));
+
+    result.assertExitCode(1);
+    assertThat(result.stderr()).contains(msg.projectConfigChangesCancelled());
+    assertThat(platform.getRequests()).containsExactly("GET " + CONFIG_PATH + "/changes");
+  }
+
+  @Test
+  void shouldSkipApplyWhenNoChangesAreStaged() throws Exception {
+    platform.failWith(200, """
+        {"present":false,"staged":{},"differences":[]}
+        """);
+
+    ProcessResult result = execWithStdin("", configArgs("changes", "apply"));
+
+    result.assertSuccess();
+    assertThat(result.stderr()).contains(msg.projectConfigNoLocalChanges());
+    assertThat(platform.getRequests()).containsExactly("GET " + CONFIG_PATH + "/changes");
+  }
+
+  private ProcessResult config(String... args) throws Exception {
+    return exec(configArgs(args));
+  }
+
+  private String[] configArgs(String... args) {
+    var command = new ArrayList<>(List.of("project", "config"));
+    command.addAll(List.of(args));
+    command.addAll(List.of("--org", ORG, "--project", PROJECT_ID));
+    return command.toArray(String[]::new);
   }
 
   /**

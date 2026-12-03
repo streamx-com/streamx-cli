@@ -18,7 +18,7 @@ import picocli.CommandLine;
         "Use 'ssh-key set' first (or 'project create --ssh-private-key') for private repositories.",
         "",
         "Connecting a writable repository can publish the previously pushed configuration to Git.",
-        "Local changes stay staged until you run 'streamx project deployment push'."
+        "Local changes stay staged until you run 'streamx project config changes apply'."
     }
 )
 public class SetCommand extends AbstractSilentCommand {
