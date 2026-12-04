@@ -91,9 +91,9 @@ public class StubProjectServer implements AutoCloseable {
           """);
     } else if ("GET".equals(method) && path.endsWith("/config/changes")) {
       respond(exchange, 200, """
-          {"present":true,"staged":{"domains":["new.example.com"]},"differences":[
-            {"operation":"replace","path":"/domains","before":["old.example.com"],
-             "after":["new.example.com"]}
+          {"present":true,"staged":{"domains":{"web":"new.example.com"}},"differences":[
+            {"operation":"replace","path":"/domains","before":{"web":"old.example.com"},
+             "after":{"web":"new.example.com"}}
           ]}
           """);
     } else if ("POST".equals(method) && path.endsWith("/config/changes/apply")) {

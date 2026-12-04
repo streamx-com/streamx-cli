@@ -1,10 +1,10 @@
 package com.streamx.cli.commands.project.config;
 
-import com.fasterxml.jackson.databind.JsonNode;
 import com.streamx.cli.commands.project.config.changes.ChangesCommand;
 import com.streamx.cli.framework.AbstractCommandGroup;
 import com.streamx.cli.platform.PlatformContext;
 import com.streamx.cli.platform.ProjectConfigApi;
+import com.streamx.cli.platform.generated.model.CloudConfigSpec;
 import picocli.CommandLine;
 
 @CommandLine.Command(
@@ -15,7 +15,7 @@ import picocli.CommandLine;
 public class ConfigCommand extends AbstractCommandGroup {
 
   @CommandLine.Command(name = "show", header = "Show project configuration")
-  public static class Show extends ConfigRequestCommand {
+  public static class Show extends ConfigRequestCommand<CloudConfigSpec> {
 
     @CommandLine.ArgGroup
     ConfigView view;
@@ -30,7 +30,7 @@ public class ConfigCommand extends AbstractCommandGroup {
     }
 
     @Override
-    protected JsonNode request(ProjectConfigApi api, PlatformContext.OrgProject context) {
+    protected CloudConfigSpec request(ProjectConfigApi api, PlatformContext.OrgProject context) {
       if (view != null && view.desired) {
         return api.desired(context.org(), context.project());
       }

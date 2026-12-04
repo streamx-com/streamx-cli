@@ -314,18 +314,18 @@ class ProjectCommandIT extends CliBaseIT {
   @Test
   void shouldShowLiveAndDesiredConfiguration() throws Exception {
     platform.failWith(200, """
-        {"generation":7,"domains":["example.com"]}
+        {"generation":7,"domains":{"web":"example.com"}}
         """);
 
     ProcessResult live = config("show", "-o", "json");
     live.assertSuccess();
-    assertThat(live.stdout()).contains("\"generation\"", "7", "example.com");
+    assertThat(live.stdout()).contains("\"generation\"", "7", "\"web\"", "example.com");
 
     config("show", "--live").assertSuccess();
 
     ProcessResult desired = config("show", "--desired", "-o", "yaml");
     desired.assertSuccess();
-    assertThat(desired.stdout()).contains("generation: 7", "example.com");
+    assertThat(desired.stdout()).contains("generation: 7", "web:", "example.com");
     assertThat(platform.getRequests()).containsExactly(
         "GET " + CONFIG_PATH + "/live",
         "GET " + CONFIG_PATH + "/live",
@@ -347,16 +347,16 @@ class ProjectCommandIT extends CliBaseIT {
   @Test
   void shouldShowConfigChangesAndSendPathAsJsonPointer() throws Exception {
     platform.failWith(200, """
-        {"present":true,"staged":{"domains":["new.example.com"]},"differences":[
-          {"operation":"replace","path":"/domains","before":["old.example.com"],
-           "after":["new.example.com"]}
+        {"present":true,"staged":{"domains":{"web":"new.example.com"}},"differences":[
+          {"operation":"replace","path":"/domains","before":{"web":"old.example.com"},
+           "after":{"web":"new.example.com"}}
         ]}
         """);
 
     ProcessResult diff = config("changes", "show");
     diff.assertSuccess();
     assertThat(diff.stdout()).contains("replace", "/domains",
-        "[\"old.example.com\"]", "[\"new.example.com\"]");
+        "{\"web\":\"old.example.com\"}", "{\"web\":\"new.example.com\"}");
 
     ProcessResult filtered = config("changes", "show", "--filter", "/domains", "-o", "json");
     filtered.assertSuccess();

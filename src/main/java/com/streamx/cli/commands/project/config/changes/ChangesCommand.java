@@ -2,7 +2,7 @@ package com.streamx.cli.commands.project.config.changes;
 
 import static com.streamx.cli.i18n.MessageProvider.msg;
 
-import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.streamx.cli.commands.project.config.ConfigRequestCommand;
 import com.streamx.cli.framework.AbstractCommandGroup;
 import com.streamx.cli.framework.CommandResult;
@@ -10,8 +10,12 @@ import com.streamx.cli.framework.InteractiveConfirmation;
 import com.streamx.cli.framework.TextTable;
 import com.streamx.cli.platform.PlatformContext;
 import com.streamx.cli.platform.ProjectConfigApi;
+import com.streamx.cli.platform.generated.model.CloudConfigDiffResponse;
+import com.streamx.cli.platform.generated.model.CloudConfigDiffResponseDifferencesInner;
+import com.streamx.cli.platform.generated.model.CloudConfigSpec;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import picocli.CommandLine;
 
 @CommandLine.Command(
@@ -22,12 +26,14 @@ import picocli.CommandLine;
 )
 public class ChangesCommand extends AbstractCommandGroup {
 
+  private static final ObjectMapper MAPPER = new ObjectMapper();
+
   @CommandLine.Command(
       name = "show",
       header = "Show local changes against the desired configuration",
       description = "JSON and YAML output include the full staged configuration."
   )
-  public static class Show extends ConfigRequestCommand {
+  public static class Show extends ConfigRequestCommand<CloudConfigDiffResponse> {
 
     @CommandLine.Option(names = "--filter", paramLabel = "<pointer>",
         description = "Filter changes by JSON Pointer (RFC 6901), "
@@ -35,41 +41,43 @@ public class ChangesCommand extends AbstractCommandGroup {
     String filter;
 
     @Override
-    protected JsonNode request(ProjectConfigApi api, PlatformContext.OrgProject context) {
+    protected CloudConfigDiffResponse request(
+        ProjectConfigApi api, PlatformContext.OrgProject context) {
       return api.changes(context.org(), context.project(), filter);
     }
 
     @Override
-    public String getTextOutput(CommandResult<JsonNode> result) {
+    public String getTextOutput(CommandResult<CloudConfigDiffResponse> result) {
       return formatChanges(result.getData());
     }
   }
 
-  private static String formatChanges(JsonNode diff) {
-    if (!diff.path("present").asBoolean()) {
+  private static String formatChanges(CloudConfigDiffResponse diff) {
+    if (!Boolean.TRUE.equals(diff.getPresent())) {
       return msg.projectConfigNoLocalChanges();
     }
-    List<List<String>> rows = new ArrayList<>();
-    for (JsonNode change : diff.path("differences")) {
-      rows.add(List.of(
-          change.path("operation").asText(),
-          change.path("path").asText(),
-          change.path("from").asText(""),
-          change.path("before").toString(),
-          change.path("after").toString()));
-    }
-    if (rows.isEmpty()) {
+    List<CloudConfigDiffResponseDifferencesInner> differences = diff.getDifferences();
+    if (differences == null || differences.isEmpty()) {
       return msg.projectConfigEmptyDiff();
+    }
+    List<List<String>> rows = new ArrayList<>();
+    for (CloudConfigDiffResponseDifferencesInner change : differences) {
+      rows.add(List.of(
+          Objects.toString(change.getOperation(), ""),
+          Objects.toString(change.getPath(), ""),
+          Objects.toString(change.getFrom(), ""),
+          MAPPER.valueToTree(change.getBefore()).toString(),
+          MAPPER.valueToTree(change.getAfter()).toString()));
     }
     return TextTable.render(List.of("OPERATION", "PATH", "FROM", "BEFORE", "AFTER"), rows);
   }
 
-  abstract static class ChangeCommand extends ConfigRequestCommand {
+  abstract static class ChangeCommand<T> extends ConfigRequestCommand<T> {
 
     @Override
-    protected final JsonNode request(ProjectConfigApi api, PlatformContext.OrgProject context) {
-      JsonNode changes = api.changes(context.org(), context.project(), null);
-      if (!changes.path("present").asBoolean()) {
+    protected final T request(ProjectConfigApi api, PlatformContext.OrgProject context) {
+      CloudConfigDiffResponse changes = api.changes(context.org(), context.project(), null);
+      if (!Boolean.TRUE.equals(changes.getPresent())) {
         System.err.println(msg.projectConfigNoLocalChanges());
         return null;
       }
@@ -82,11 +90,11 @@ public class ChangesCommand extends AbstractCommandGroup {
 
     abstract String confirmationPrompt();
 
-    abstract JsonNode mutate(ProjectConfigApi api, PlatformContext.OrgProject context);
+    abstract T mutate(ProjectConfigApi api, PlatformContext.OrgProject context);
   }
 
   @CommandLine.Command(name = "apply", header = "Apply local configuration changes")
-  public static class Apply extends ChangeCommand {
+  public static class Apply extends ChangeCommand<CloudConfigSpec> {
 
     @Override
     String confirmationPrompt() {
@@ -94,19 +102,20 @@ public class ChangesCommand extends AbstractCommandGroup {
     }
 
     @Override
-    JsonNode mutate(ProjectConfigApi api, PlatformContext.OrgProject context) {
+    CloudConfigSpec mutate(ProjectConfigApi api, PlatformContext.OrgProject context) {
       return api.apply(context.org(), context.project());
     }
 
     @Override
-    public String getTextOutput(CommandResult<JsonNode> result) {
-      JsonNode applied = result.getData();
-      return applied == null ? "" : msg.projectConfigApplied(applied.path("generation").asLong());
+    public String getTextOutput(CommandResult<CloudConfigSpec> result) {
+      CloudConfigSpec applied = result.getData();
+      return applied == null ? ""
+          : msg.projectConfigApplied(Objects.requireNonNullElse(applied.getGeneration(), 0L));
     }
   }
 
   @CommandLine.Command(name = "discard", header = "Discard local configuration changes")
-  public static class Discard extends ChangeCommand {
+  public static class Discard extends ChangeCommand<Void> {
 
     @Override
     String confirmationPrompt() {
@@ -114,13 +123,13 @@ public class ChangesCommand extends AbstractCommandGroup {
     }
 
     @Override
-    JsonNode mutate(ProjectConfigApi api, PlatformContext.OrgProject context) {
+    Void mutate(ProjectConfigApi api, PlatformContext.OrgProject context) {
       api.discard(context.org(), context.project());
       return null;
     }
 
     @Override
-    public String getTextOutput(CommandResult<JsonNode> result) {
+    public String getTextOutput(CommandResult<Void> result) {
       return "";
     }
   }
