@@ -1,6 +1,7 @@
 package com.streamx.cli.commands.project.config;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import com.streamx.cli.commands.project.config.changes.ChangesCommand;
 import com.streamx.cli.framework.AbstractCommandGroup;
 import com.streamx.cli.platform.PlatformContext;
 import com.streamx.cli.platform.ProjectConfigApi;
@@ -9,7 +10,7 @@ import picocli.CommandLine;
 @CommandLine.Command(
     name = "config",
     header = "Manage project configuration",
-    subcommands = {ConfigCommand.Show.class, ConfigChangesCommand.class}
+    subcommands = {ConfigCommand.Show.class, ChangesCommand.class}
 )
 public class ConfigCommand extends AbstractCommandGroup {
 
@@ -29,7 +30,7 @@ public class ConfigCommand extends AbstractCommandGroup {
     }
 
     @Override
-    JsonNode request(ProjectConfigApi api, PlatformContext.OrgProject context) {
+    protected JsonNode request(ProjectConfigApi api, PlatformContext.OrgProject context) {
       if (view != null && view.desired) {
         return api.desired(context.org(), context.project());
       }

@@ -1,8 +1,9 @@
-package com.streamx.cli.commands.project.config;
+package com.streamx.cli.commands.project.config.changes;
 
 import static com.streamx.cli.i18n.MessageProvider.msg;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import com.streamx.cli.commands.project.config.ConfigRequestCommand;
 import com.streamx.cli.framework.AbstractCommandGroup;
 import com.streamx.cli.framework.CliException;
 import com.streamx.cli.framework.CommandResult;
@@ -16,12 +17,10 @@ import picocli.CommandLine;
 @CommandLine.Command(
     name = "changes",
     header = "Manage local configuration changes",
-    subcommands = {
-        ConfigChangesCommand.Show.class, ConfigChangesCommand.Apply.class,
-        ConfigChangesCommand.Discard.class
-    }
+    subcommands = {ChangesCommand.Show.class, ChangesCommand.Apply.class,
+        ChangesCommand.Discard.class}
 )
-public class ConfigChangesCommand extends AbstractCommandGroup {
+public class ChangesCommand extends AbstractCommandGroup {
 
   @CommandLine.Command(
       name = "show",
@@ -36,7 +35,7 @@ public class ConfigChangesCommand extends AbstractCommandGroup {
     String filter;
 
     @Override
-    JsonNode request(ProjectConfigApi api, PlatformContext.OrgProject context) {
+    protected JsonNode request(ProjectConfigApi api, PlatformContext.OrgProject context) {
       return api.changes(context.org(), context.project(), filter);
     }
 
@@ -68,7 +67,7 @@ public class ConfigChangesCommand extends AbstractCommandGroup {
   abstract static class ChangeCommand extends ConfigRequestCommand {
 
     @Override
-    final JsonNode request(ProjectConfigApi api, PlatformContext.OrgProject context) {
+    protected final JsonNode request(ProjectConfigApi api, PlatformContext.OrgProject context) {
       JsonNode changes = api.changes(context.org(), context.project(), null);
       if (!changes.path("present").asBoolean()) {
         System.err.println(msg.projectConfigNoLocalChanges());

@@ -9,7 +9,7 @@ import com.streamx.cli.platform.PlatformContext;
 import com.streamx.cli.platform.ProjectConfigApi;
 import picocli.CommandLine;
 
-abstract class ConfigRequestCommand extends AbstractCommand<JsonNode> {
+public abstract class ConfigRequestCommand extends AbstractCommand<JsonNode> {
 
   @CommandLine.Mixin
   ProjectScopedOptions scope;
@@ -23,5 +23,5 @@ abstract class ConfigRequestCommand extends AbstractCommand<JsonNode> {
     }
   }
 
-  abstract JsonNode request(ProjectConfigApi api, PlatformContext.OrgProject context);
+  protected abstract JsonNode request(ProjectConfigApi api, PlatformContext.OrgProject context);
 }
