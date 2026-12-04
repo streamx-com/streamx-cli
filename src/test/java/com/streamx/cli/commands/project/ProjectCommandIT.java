@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.streamx.cli.platform.AccessTokens;
 import com.streamx.cli.platform.PlatformConfig;
+import com.streamx.cli.platform.PlatformContext;
 import com.streamx.cli.test.CliBaseIT;
 import io.quarkus.test.junit.QuarkusTest;
 import java.io.IOException;
@@ -17,6 +18,9 @@ import java.util.Properties;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 @QuarkusTest
 class ProjectCommandIT extends CliBaseIT {
@@ -411,6 +415,98 @@ class ProjectCommandIT extends CliBaseIT {
     assertThat(platform.getRequests()).containsExactly(
         "GET " + CONFIG_PATH + "/changes",
         "DELETE " + CONFIG_PATH + "/changes");
+  }
+
+  @ParameterizedTest
+  @CsvSource({"apply, POST, /changes/apply", "discard, DELETE, /changes"})
+  void shouldUseExplicitScopeInsteadOfEnvironmentForChangeOperation(
+      String operation, String method, String path) throws Exception {
+    setEnv(PlatformContext.STREAMX_ORG, "default-org");
+    setEnv(PlatformContext.STREAMX_PROJECT, "production");
+    try {
+      ProcessResult result = execWithStdin("yes\n",
+          "project", "config", "changes", operation, "--org", "acme", "--project", "staging");
+
+      result.assertSuccess();
+      String stagingConfigPath = "/api/v1/organizations/acme/projects/staging/config";
+      assertThat(platform.getRequests()).containsExactly(
+          "GET " + stagingConfigPath + "/changes", method + " " + stagingConfigPath + path);
+    } finally {
+      clearEnv(PlatformContext.STREAMX_ORG);
+      clearEnv(PlatformContext.STREAMX_PROJECT);
+    }
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"apply", "discard"})
+  void shouldRejectProjectScopeBeforeChangeOperation(String operation) throws Exception {
+    setEnv(PlatformContext.STREAMX_ORG, "acme");
+    setEnv(PlatformContext.STREAMX_PROJECT, "production");
+    try {
+      for (String option : List.of("--org", "--project")) {
+        String value = option.equals("--org") ? "other-org" : "staging";
+        ProcessResult onConfig = execWithStdin("yes\n",
+            "project", "config", option, value, "changes", operation);
+        ProcessResult onChanges = execWithStdin("yes\n",
+            "project", "config", "changes", option, value, operation);
+
+        onConfig.assertExitCode(2);
+        onChanges.assertExitCode(2);
+        assertThat(onConfig.stderr()).contains(msg.moveOptionAfterCommand(option, operation));
+        assertThat(onChanges.stderr()).contains(msg.moveOptionAfterCommand(option, operation));
+      }
+      assertThat(platform.getRequests()).isEmpty();
+    } finally {
+      clearEnv(PlatformContext.STREAMX_ORG);
+      clearEnv(PlatformContext.STREAMX_PROJECT);
+    }
+  }
+
+  @Test
+  void shouldRejectProjectScopeBeforeChangesPreview() throws Exception {
+    ProcessResult result = exec("project", "config", "--project", "staging", "changes");
+
+    result.assertExitCode(2);
+    assertThat(result.stderr()).contains(msg.moveOptionAfterCommand("--project", "changes"));
+    assertThat(platform.getRequests()).isEmpty();
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"apply", "discard"})
+  void shouldRejectFilterWithChangeOperation(String operation) throws Exception {
+    ProcessResult beforeOperation = execWithStdin("yes\n",
+        configArgs("changes", "--filter", "/domains", operation));
+    ProcessResult afterOperation = execWithStdin("yes\n",
+        configArgs("changes", operation, "--filter", "/domains"));
+
+    beforeOperation.assertExitCode(2);
+    assertThat(beforeOperation.stderr())
+        .contains(msg.optionOnlyAvailableOnCommand("--filter", "changes"));
+    afterOperation.assertExitCode(2);
+    assertThat(afterOperation.stderr()).contains("--filter");
+    assertThat(platform.getRequests()).isEmpty();
+  }
+
+  @Test
+  void shouldShowChangeOperationHelpWithOptionOnParent() throws Exception {
+    ProcessResult result =
+        exec("project", "config", "changes", "--project", "staging", "apply", "--help");
+
+    result.assertSuccess();
+    assertThat(result.stdout()).contains("Apply local configuration changes");
+    assertThat(platform.getRequests()).isEmpty();
+  }
+
+  @Test
+  void shouldRejectConfigViewAndOutputOptionsOnParentCommands() throws Exception {
+    ProcessResult view = config("--desired", "changes");
+    ProcessResult output = config("changes", "-o", "json", "apply");
+
+    view.assertExitCode(2);
+    assertThat(view.stderr()).contains(msg.optionOnlyAvailableOnCommand("--desired", "config"));
+    output.assertExitCode(2);
+    assertThat(output.stderr()).contains(msg.moveOptionAfterCommand("--output", "apply"));
+    assertThat(platform.getRequests()).isEmpty();
   }
 
   @Test

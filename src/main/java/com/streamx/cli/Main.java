@@ -2,6 +2,7 @@ package com.streamx.cli;
 
 import com.streamx.cli.commands.StreamxCommand;
 import com.streamx.cli.framework.AbstractCommand;
+import com.streamx.cli.framework.ArgumentPlacementValidator;
 import com.streamx.cli.framework.ShortErrorMessageHandler;
 import com.streamx.cli.framework.StreamxHelp;
 import io.quarkus.runtime.QuarkusApplication;
@@ -24,6 +25,7 @@ public class Main implements QuarkusApplication {
         .setUsageHelpAutoWidth(true)
         .setHelpFactory(StreamxHelp::new)
         .setExecutionStrategy(parseResult -> {
+          ArgumentPlacementValidator.validate(parseResult);
           List<CommandLine> parsed = parseResult.asCommandLineList();
           Object lastCommand = parsed.get(parsed.size() - 1).getCommand();
           if (lastCommand instanceof AbstractCommand<?> abstractCommand) {

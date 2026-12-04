@@ -81,18 +81,22 @@ public final class StreamxHelp extends Help {
     }
   }
 
-  private static void applyCustomSynopsis(CommandSpec spec, boolean isGroup) {
+  private static void applyCustomSynopsis(CommandSpec spec, boolean hasSubcommands) {
+    String subcommand = hasSubcommands ? msg.synopsisCommand() : null;
+    if (hasSubcommands && spec.userObject() instanceof AbstractCommandGroup) {
+      subcommand = "[" + subcommand + "]";
+    }
     spec.usageMessage().customSynopsis(
-        synopsis(spec, getQualifiedCommandName(spec), msg.synopsisOptions(),
-            isGroup ? msg.synopsisCommand() : null));
+        synopsis(spec, getQualifiedCommandName(spec), msg.synopsisOptions(), subcommand)
+            .toArray(String[]::new));
 
     // picocli marks the required entries of the lists and prints the declared defaults.
     spec.usageMessage().requiredOptionMarker(REQUIRED_MARKER);
     spec.usageMessage().showDefaultValues(true);
   }
 
-  public static String synopsis(CommandSpec spec, String commandName, String optionsPlaceholder,
-      String subcommandPlaceholder) {
+  public static List<String> synopsis(CommandSpec spec, String commandName,
+      String optionsPlaceholder, String subcommandPlaceholder) {
     StringBuilder synopsis = new StringBuilder(commandName);
     List<OptionSpec> options = spec.options().stream().filter(option -> !option.hidden()).toList();
     for (OptionSpec option : options) {
@@ -109,7 +113,9 @@ public final class StreamxHelp extends Help {
     if (options.stream().anyMatch(option -> !isRequired(option))) {
       synopsis.append(" ").append(optionsPlaceholder);
     }
-    if (subcommandPlaceholder != null) {
+    boolean separateSubcommandSynopsis = subcommandPlaceholder != null
+        && !(spec.userObject() instanceof AbstractCommandGroup);
+    if (subcommandPlaceholder != null && !separateSubcommandSynopsis) {
       synopsis.append(" ").append(subcommandPlaceholder);
     } else {
       for (PositionalParamSpec param : spec.positionalParameters()) {
@@ -118,7 +124,11 @@ public final class StreamxHelp extends Help {
         }
       }
     }
-    return synopsis.toString();
+    if (separateSubcommandSynopsis) {
+      return List.of(synopsis.toString(),
+          commandName + " " + subcommandPlaceholder + " " + optionsPlaceholder);
+    }
+    return List.of(synopsis.toString());
   }
 
   public static String defaultValue(OptionSpec option) {

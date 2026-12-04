@@ -386,7 +386,7 @@ public interface MessageProvider {
   @Message(id = 206, value = "[...options]")
   String synopsisOptions();
 
-  @Message(id = 207, value = "[COMMAND]")
+  @Message(id = 207, value = "COMMAND")
   String synopsisCommand();
 
   @Message(id = 208, value = "WARNING: Environment variable '%s'"
@@ -874,4 +874,11 @@ public interface MessageProvider {
 
   @Message(id = 440, value = "Configuration change operation cancelled")
   String projectConfigChangesCancelled();
+
+  @Message(id = 441, value = "Command options must follow the final subcommand. "
+      + "Move %s after '%s'.")
+  String moveOptionAfterCommand(String option, String command);
+
+  @Message(id = 442, value = "%s is available on '%s' without a subcommand.")
+  String optionOnlyAvailableOnCommand(String option, String command);
 }
