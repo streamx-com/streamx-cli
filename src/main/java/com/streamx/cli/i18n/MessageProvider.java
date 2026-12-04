@@ -784,19 +784,19 @@ public interface MessageProvider {
   String currentProjectHeader(String projectId);
 
   @Message(id = 399, value = "Staged clusters for project '%s': %s. "
-      + "Run 'streamx project config changes apply'.")
+      + "Review staged changes with 'streamx project config changes show'.")
   String projectClustersSet(String projectId, String clusterIds);
 
   @Message(id = 400, value = "Staged enabling cluster '%s' for project '%s'. "
-      + "Run 'streamx project config changes apply'.")
+      + "Review staged changes with 'streamx project config changes show'.")
   String projectClusterEnabled(String clusterId, String projectId);
 
   @Message(id = 401, value = "Staged disabling cluster '%s' for project '%s'. "
-      + "Run 'streamx project config changes apply'.")
+      + "Review staged changes with 'streamx project config changes show'.")
   String projectClusterDisabled(String clusterId, String projectId);
 
   @Message(id = 402, value = "Staged disabling all clusters for project '%s'. "
-      + "Run 'streamx project config changes apply'.")
+      + "Review staged changes with 'streamx project config changes show'.")
   String projectClustersCleared(String projectId);
 
   @Message(id = 404, value = "Unknown cluster '%s'. Available clusters: %s")

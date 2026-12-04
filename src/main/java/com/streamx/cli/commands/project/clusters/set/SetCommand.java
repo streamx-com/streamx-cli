@@ -20,7 +20,10 @@ import picocli.CommandLine;
 @CommandLine.Command(
     name = "set",
     header = "Stage the full list of enabled clusters",
-    description = "Run 'streamx project config changes apply'."
+    description = {
+        "Stages a replacement of the enabled cluster list.",
+        "Review staged changes with 'streamx project config changes show'."
+    }
 )
 public class SetCommand extends AbstractSilentCommand {
 
