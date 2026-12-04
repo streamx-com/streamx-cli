@@ -5,8 +5,8 @@ import static com.streamx.cli.i18n.MessageProvider.msg;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.streamx.cli.commands.project.config.ConfigRequestCommand;
 import com.streamx.cli.framework.AbstractCommandGroup;
-import com.streamx.cli.framework.CliException;
 import com.streamx.cli.framework.CommandResult;
+import com.streamx.cli.framework.InteractiveConfirmation;
 import com.streamx.cli.framework.TextTable;
 import com.streamx.cli.platform.PlatformContext;
 import com.streamx.cli.platform.ProjectConfigApi;
@@ -76,10 +76,7 @@ public class ChangesCommand extends AbstractCommandGroup {
 
       System.err.println(formatChanges(changes));
       System.err.flush();
-      String answer = promptForInput(confirmationPrompt(), null);
-      if (!"y".equalsIgnoreCase(answer) && !"yes".equalsIgnoreCase(answer)) {
-        throw new CliException(msg.projectConfigChangesCancelled());
-      }
+      InteractiveConfirmation.requireYes(confirmationPrompt(), msg.projectConfigChangesCancelled());
       return mutate(api, context);
     }
 
