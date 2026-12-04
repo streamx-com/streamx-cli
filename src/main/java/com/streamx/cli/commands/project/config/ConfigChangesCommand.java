@@ -3,6 +3,7 @@ package com.streamx.cli.commands.project.config;
 import static com.streamx.cli.i18n.MessageProvider.msg;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import com.streamx.cli.framework.AbstractCommandGroup;
 import com.streamx.cli.framework.CliException;
 import com.streamx.cli.framework.CommandResult;
 import com.streamx.cli.framework.TextTable;
@@ -14,25 +15,35 @@ import picocli.CommandLine;
 
 @CommandLine.Command(
     name = "changes",
-    header = "Show local changes against the desired configuration",
-    description = "JSON and YAML output include the full staged configuration.",
-    subcommands = {ConfigChangesCommand.Apply.class, ConfigChangesCommand.Discard.class}
+    header = "Manage local configuration changes",
+    subcommands = {
+        ConfigChangesCommand.Show.class, ConfigChangesCommand.Apply.class,
+        ConfigChangesCommand.Discard.class
+    }
 )
-public class ConfigChangesCommand extends ConfigRequestCommand {
+public class ConfigChangesCommand extends AbstractCommandGroup {
 
-  @CommandLine.Option(names = "--filter", paramLabel = "<pointer>",
-      description = "Filter changes by JSON Pointer (RFC 6901), "
-          + "for example: --filter /clusters/eu-west-par-processing/enabled")
-  String filter;
+  @CommandLine.Command(
+      name = "show",
+      header = "Show local changes against the desired configuration",
+      description = "JSON and YAML output include the full staged configuration."
+  )
+  public static class Show extends ConfigRequestCommand {
 
-  @Override
-  JsonNode request(ProjectConfigApi api, PlatformContext.OrgProject context) {
-    return api.changes(context.org(), context.project(), filter);
-  }
+    @CommandLine.Option(names = "--filter", paramLabel = "<pointer>",
+        description = "Filter changes by JSON Pointer (RFC 6901), "
+            + "for example: --filter /clusters/eu-west-par-processing/enabled")
+    String filter;
 
-  @Override
-  public String getTextOutput(CommandResult<JsonNode> result) {
-    return formatChanges(result.getData());
+    @Override
+    JsonNode request(ProjectConfigApi api, PlatformContext.OrgProject context) {
+      return api.changes(context.org(), context.project(), filter);
+    }
+
+    @Override
+    public String getTextOutput(CommandResult<JsonNode> result) {
+      return formatChanges(result.getData());
+    }
   }
 
   private static String formatChanges(JsonNode diff) {

@@ -261,8 +261,8 @@ public final class MarkdownDocsGenerator {
 
   private static String synopsis(CommandSpec spec, String command,
       Map<String, CommandLine> children) {
-    return String.join("\n", StreamxHelp.synopsis(spec, command, "[options]",
-        children.isEmpty() ? null : "<command>"));
+    return StreamxHelp.synopsis(spec, command, "[options]",
+        children.isEmpty() ? null : "<command>");
   }
 
   private static String frontMatter(CommandSpec spec, List<String> fullPath, int position) {

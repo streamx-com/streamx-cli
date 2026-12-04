@@ -20,7 +20,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
-import org.junit.jupiter.params.provider.ValueSource;
 
 @QuarkusTest
 class ProjectCommandIT extends CliBaseIT {
@@ -318,13 +317,13 @@ class ProjectCommandIT extends CliBaseIT {
         {"generation":7,"domains":["example.com"]}
         """);
 
-    ProcessResult live = config("-o", "json");
+    ProcessResult live = config("show", "-o", "json");
     live.assertSuccess();
     assertThat(live.stdout()).contains("\"generation\"", "7", "example.com");
 
-    config("--live").assertSuccess();
+    config("show", "--live").assertSuccess();
 
-    ProcessResult desired = config("--desired", "-o", "yaml");
+    ProcessResult desired = config("show", "--desired", "-o", "yaml");
     desired.assertSuccess();
     assertThat(desired.stdout()).contains("generation: 7", "example.com");
     assertThat(platform.getRequests()).containsExactly(
@@ -341,7 +340,7 @@ class ProjectCommandIT extends CliBaseIT {
         {"generation":7}
         """);
 
-    exec("project", "config", "--desired").assertSuccess();
+    exec("project", "config", "show", "--desired").assertSuccess();
     assertThat(platform.getRequests()).last().isEqualTo("GET " + CONFIG_PATH + "/desired");
   }
 
@@ -354,12 +353,12 @@ class ProjectCommandIT extends CliBaseIT {
         ]}
         """);
 
-    ProcessResult diff = config("changes");
+    ProcessResult diff = config("changes", "show");
     diff.assertSuccess();
     assertThat(diff.stdout()).contains("replace", "/domains",
         "[\"old.example.com\"]", "[\"new.example.com\"]");
 
-    ProcessResult filtered = config("changes", "--filter", "/domains", "-o", "json");
+    ProcessResult filtered = config("changes", "show", "--filter", "/domains", "-o", "json");
     filtered.assertSuccess();
     assertThat(filtered.stdout()).contains(
         "\"present\"", "true", "\"staged\"", "new.example.com", "\"differences\"");
@@ -373,14 +372,14 @@ class ProjectCommandIT extends CliBaseIT {
     platform.failWith(200, """
         {"present":true,"staged":{},"differences":[]}
         """);
-    ProcessResult empty = config("changes");
+    ProcessResult empty = config("changes", "show");
     empty.assertSuccess();
     assertThat(empty.stdout()).contains(msg.projectConfigEmptyDiff());
 
     platform.failWith(200, """
         {"present":false,"staged":{},"differences":[]}
         """);
-    ProcessResult absent = config("changes");
+    ProcessResult absent = config("changes", "show");
     absent.assertSuccess();
     assertThat(absent.stdout()).contains(msg.projectConfigNoLocalChanges());
   }
@@ -388,7 +387,7 @@ class ProjectCommandIT extends CliBaseIT {
 
   @Test
   void shouldRejectConflictingConfigViews() throws Exception {
-    config("--live", "--desired").assertExitCode(2);
+    config("show", "--live", "--desired").assertExitCode(2);
     assertThat(platform.getRequests()).isEmpty();
   }
 
@@ -437,75 +436,30 @@ class ProjectCommandIT extends CliBaseIT {
     }
   }
 
-  @ParameterizedTest
-  @ValueSource(strings = {"apply", "discard"})
-  void shouldRejectProjectScopeBeforeChangeOperation(String operation) throws Exception {
-    setEnv(PlatformContext.STREAMX_ORG, "acme");
-    setEnv(PlatformContext.STREAMX_PROJECT, "production");
-    try {
-      for (String option : List.of("--org", "--project")) {
-        String value = option.equals("--org") ? "other-org" : "staging";
-        ProcessResult onConfig = execWithStdin("yes\n",
-            "project", "config", option, value, "changes", operation);
-        ProcessResult onChanges = execWithStdin("yes\n",
-            "project", "config", "changes", option, value, operation);
-
-        onConfig.assertExitCode(2);
-        onChanges.assertExitCode(2);
-        assertThat(onConfig.stderr()).contains(msg.moveOptionAfterCommand(option, operation));
-        assertThat(onChanges.stderr()).contains(msg.moveOptionAfterCommand(option, operation));
-      }
-      assertThat(platform.getRequests()).isEmpty();
-    } finally {
-      clearEnv(PlatformContext.STREAMX_ORG);
-      clearEnv(PlatformContext.STREAMX_PROJECT);
-    }
-  }
-
   @Test
-  void shouldRejectProjectScopeBeforeChangesPreview() throws Exception {
-    ProcessResult result = exec("project", "config", "--project", "staging", "changes");
+  void shouldRejectOptionsOutsideTheirConfigSubcommand() throws Exception {
+    ProcessResult misplacedProject = exec("project", "config", "changes",
+        "--project", "staging", "apply");
+    ProcessResult misplacedFilter = config("changes", "apply", "--filter", "/domains");
 
-    result.assertExitCode(2);
-    assertThat(result.stderr()).contains(msg.moveOptionAfterCommand("--project", "changes"));
-    assertThat(platform.getRequests()).isEmpty();
-  }
-
-  @ParameterizedTest
-  @ValueSource(strings = {"apply", "discard"})
-  void shouldRejectFilterWithChangeOperation(String operation) throws Exception {
-    ProcessResult beforeOperation = execWithStdin("yes\n",
-        configArgs("changes", "--filter", "/domains", operation));
-    ProcessResult afterOperation = execWithStdin("yes\n",
-        configArgs("changes", operation, "--filter", "/domains"));
-
-    beforeOperation.assertExitCode(2);
-    assertThat(beforeOperation.stderr())
-        .contains(msg.optionOnlyAvailableOnCommand("--filter", "changes"));
-    afterOperation.assertExitCode(2);
-    assertThat(afterOperation.stderr()).contains("--filter");
+    misplacedProject.assertExitCode(2);
+    assertThat(misplacedProject.stderr()).contains("--project");
+    misplacedFilter.assertExitCode(2);
+    assertThat(misplacedFilter.stderr()).contains("--filter");
     assertThat(platform.getRequests()).isEmpty();
   }
 
   @Test
-  void shouldShowChangeOperationHelpWithOptionOnParent() throws Exception {
-    ProcessResult result =
-        exec("project", "config", "changes", "--project", "staging", "apply", "--help");
+  void shouldShowHelpForConfigGroupsWithoutRequestingConfiguration() throws Exception {
+    ProcessResult configHelp = exec("project", "config");
+    ProcessResult changesHelp = exec("project", "config", "changes");
 
-    result.assertSuccess();
-    assertThat(result.stdout()).contains("Apply local configuration changes");
-    assertThat(platform.getRequests()).isEmpty();
-  }
-
-  @Test
-  void shouldRejectConfigViewAndOutputOptionsOnParentCommands() throws Exception {
-    ProcessResult view = config("--desired", "changes");
-    ProcessResult output = config("changes", "-o", "json", "apply");
-
-    view.assertExitCode(2);
-    assertThat(view.stderr()).contains(msg.optionOnlyAvailableOnCommand("--desired", "config"));
-    output.assertExitCode(2);
-    assertThat(output.stderr()).contains(msg.moveOptionAfterCommand("--output", "apply"));
+    configHelp.assertSuccess();
+    changesHelp.assertSuccess();
+    assertThat(configHelp.stdout()).contains("Commands:", "show", "changes")
+        .doesNotContain("--org", "--project", "--live", "--desired", "--output");
+    assertThat(changesHelp.stdout()).contains("Commands:", "show", "apply", "discard")
+        .doesNotContain("--org", "--project", "--filter", "--output");
     assertThat(platform.getRequests()).isEmpty();
   }
 

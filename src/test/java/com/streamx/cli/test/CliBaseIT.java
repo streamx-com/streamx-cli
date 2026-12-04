@@ -2,7 +2,6 @@ package com.streamx.cli.test;
 
 import com.streamx.cli.commands.StreamxCommand;
 import com.streamx.cli.framework.AbstractCommand;
-import com.streamx.cli.framework.ArgumentPlacementValidator;
 import io.quarkus.arc.Arc;
 import io.quarkus.arc.ArcContainer;
 import io.quarkus.arc.InjectableInstance;
@@ -166,7 +165,6 @@ public abstract class CliBaseIT {
 
     cmd.setExecutionStrategy(parseResult -> {
       Assertions.assertNotNull(parseResult);
-      ArgumentPlacementValidator.validate(parseResult);
       List<CommandLine> parsed = parseResult.asCommandLineList();
       CommandLine last = parsed.getLast();
       Object command = last.getCommand();

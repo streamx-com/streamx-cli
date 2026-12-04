@@ -2,7 +2,6 @@ package com.streamx.cli.framework;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.streamx.cli.commands.StreamxCommand;
 import com.streamx.cli.docs.MarkdownDocsGenerator;
 import java.io.IOException;
 import java.nio.file.Files;
@@ -102,29 +101,6 @@ class StreamxHelpTest {
         .as("members of an optional group are not required; a list argument is marked")
         .containsExactly("streamx create [--repository-uri=<uri> --repository-branch=<branch>]"
             + " [...options] <name> [<clusterId>...]");
-  }
-
-  @Test
-  void commandsThatAlsoHaveSubcommandsGetSeparateUsageForms(@TempDir Path outputDir)
-      throws IOException {
-    CommandLine commandLine = new CommandLine(new StreamxCommand());
-    StreamxHelp.applyCustomSynopses(commandLine);
-    CommandLine config = commandLine.getSubcommands().get("project").getSubcommands().get("config");
-    CommandLine changes = config.getSubcommands().get("changes");
-
-    assertThat(config.getCommandSpec().usageMessage().customSynopsis()).containsExactly(
-        "streamx project config [--live | --desired] [...options]",
-        "streamx project config COMMAND [...options]");
-    assertThat(changes.getCommandSpec().usageMessage().customSynopsis()).containsExactly(
-        "streamx project config changes [...options]",
-        "streamx project config changes COMMAND [...options]");
-    assertThat(changes.getSubcommands().get("apply").getUsageMessage())
-        .contains("Usage: streamx project config changes apply [...options]");
-
-    MarkdownDocsGenerator.generate(commandLine, outputDir);
-    assertThat(Files.readString(outputDir.resolve("project/config/changes/index.md")))
-        .contains("streamx project config changes [options]\n"
-            + "streamx project config changes <command> [options]\n");
   }
 
   @Test

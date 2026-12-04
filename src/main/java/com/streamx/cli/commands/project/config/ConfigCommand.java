@@ -1,34 +1,39 @@
 package com.streamx.cli.commands.project.config;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import com.streamx.cli.framework.AbstractCommandGroup;
 import com.streamx.cli.platform.PlatformContext;
 import com.streamx.cli.platform.ProjectConfigApi;
 import picocli.CommandLine;
 
 @CommandLine.Command(
     name = "config",
-    header = "Show project configuration",
-    subcommands = ConfigChangesCommand.class
+    header = "Manage project configuration",
+    subcommands = {ConfigCommand.Show.class, ConfigChangesCommand.class}
 )
-public class ConfigCommand extends ConfigRequestCommand {
+public class ConfigCommand extends AbstractCommandGroup {
 
-  @CommandLine.ArgGroup
-  ConfigView view;
+  @CommandLine.Command(name = "show", header = "Show project configuration")
+  public static class Show extends ConfigRequestCommand {
 
-  static class ConfigView {
+    @CommandLine.ArgGroup
+    ConfigView view;
 
-    @CommandLine.Option(names = "--live", description = "Show live configuration (default)")
-    boolean live;
+    static class ConfigView {
 
-    @CommandLine.Option(names = "--desired", description = "Show desired configuration")
-    boolean desired;
-  }
+      @CommandLine.Option(names = "--live", description = "Show live configuration (default)")
+      boolean live;
 
-  @Override
-  JsonNode request(ProjectConfigApi api, PlatformContext.OrgProject context) {
-    if (view != null && view.desired) {
-      return api.desired(context.org(), context.project());
+      @CommandLine.Option(names = "--desired", description = "Show desired configuration")
+      boolean desired;
     }
-    return api.live(context.org(), context.project());
+
+    @Override
+    JsonNode request(ProjectConfigApi api, PlatformContext.OrgProject context) {
+      if (view != null && view.desired) {
+        return api.desired(context.org(), context.project());
+      }
+      return api.live(context.org(), context.project());
+    }
   }
 }
