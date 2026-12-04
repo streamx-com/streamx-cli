@@ -5,21 +5,29 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.streamx.cli.platform.AccessTokens;
 import com.streamx.cli.platform.PlatformConfig;
+import com.streamx.cli.platform.PlatformContext;
 import com.streamx.cli.test.CliBaseIT;
 import io.quarkus.test.junit.QuarkusTest;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Properties;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 @QuarkusTest
 class ProjectCommandIT extends CliBaseIT {
 
   private static final String ORG = "so-testorg";
+  private static final String PROJECT_ID = "so-org-web-a1b2c";
+  private static final String CONFIG_PATH =
+      "/api/v1/organizations/" + ORG + "/projects/" + PROJECT_ID + "/config";
 
   private StubProjectServer platform;
 
@@ -70,8 +78,8 @@ class ProjectCommandIT extends CliBaseIT {
     String web = "/api/v1/organizations/" + ORG + "/projects/so-org-web-a1b2c";
     assertThat(platform.getRequests()).containsExactly(
         "GET /api/v1/organizations/" + ORG + "/projects",
-        "GET " + api + "/clusters", "GET " + api + "/repository",
-        "GET " + web + "/clusters", "GET " + web + "/repository");
+        "GET " + api + "/clusters/enabled", "GET " + api + "/repository",
+        "GET " + web + "/clusters/enabled", "GET " + web + "/repository");
     assertThat(result.stdout())
         .contains("CLUSTERS", "REPOSITORY", "SSH KEY")
         .contains("processing-eu-central")
@@ -132,7 +140,8 @@ class ProjectCommandIT extends CliBaseIT {
     result.assertSuccess();
     String base = "/api/v1/organizations/" + ORG + "/projects/so-org-web-a1b2c";
     assertThat(platform.getRequests())
-        .containsExactly("GET " + base, "GET " + base + "/clusters", "GET " + base + "/repository");
+        .containsExactly("GET " + base, "GET " + base + "/clusters/enabled",
+            "GET " + base + "/repository");
     assertThat(result.stdout())
         .contains("id          = so-org-web-a1b2c")
         .contains("clusters    = processing-eu-central")
@@ -296,41 +305,216 @@ class ProjectCommandIT extends CliBaseIT {
 
     result.assertSuccess();
     assertThat(platform.getRequests())
-        .containsExactly("GET /api/v1/organizations/" + ORG + "/projects/so-org-web-a1b2c/status");
+        .containsExactly("GET /api/v1/organizations/" + ORG
+            + "/projects/so-org-web-a1b2c/deployment/status");
     assertThat(result.stdout()).contains("state = Pending");
     assertThat(result.stdout()).contains("Ready", "Deployed", "web is running");
   }
 
   @Test
-  void shouldListPendingChanges() throws Exception {
-    ProcessResult result = exec("project", "pending-changes", "so-org-web-a1b2c", "--org", ORG);
+  void shouldShowLiveAndDesiredConfiguration() throws Exception {
+    platform.failWith(200, """
+        {"generation":7,"domains":{"web":"example.com"}}
+        """);
 
-    result.assertSuccess();
+    ProcessResult live = config("show", "-o", "json");
+    live.assertSuccess();
+    assertThat(live.stdout()).contains("\"generation\"", "7", "\"web\"", "example.com");
+
+    config("show", "--live").assertSuccess();
+
+    ProcessResult desired = config("show", "--desired", "-o", "yaml");
+    desired.assertSuccess();
+    assertThat(desired.stdout()).contains("generation: 7", "web:", "example.com");
     assertThat(platform.getRequests()).containsExactly(
-        "GET /api/v1/organizations/" + ORG + "/projects/so-org-web-a1b2c/changes/pending");
-    assertThat(result.stdout()).contains("web will be created", "image: nginx", "replicas: 2");
+        "GET " + CONFIG_PATH + "/live",
+        "GET " + CONFIG_PATH + "/live",
+        "GET " + CONFIG_PATH + "/desired");
   }
 
   @Test
-  void shouldReportNoPendingChanges() throws Exception {
-    platform.failWith(200, "[]");
+  void shouldUseCurrentProjectForConfigCommands() throws Exception {
+    exec("context", "org", "use", ORG).assertSuccess();
+    exec("context", "project", "use", PROJECT_ID).assertSuccess();
+    platform.failWith(200, """
+        {"generation":7}
+        """);
 
-    ProcessResult result = exec("project", "pending-changes", "so-org-web-a1b2c", "--org", ORG);
+    exec("project", "config", "show", "--desired").assertSuccess();
+    assertThat(platform.getRequests()).last().isEqualTo("GET " + CONFIG_PATH + "/desired");
+  }
+
+  @Test
+  void shouldShowConfigChangesAndSendPathAsJsonPointer() throws Exception {
+    platform.failWith(200, """
+        {"present":true,"staged":{"domains":{"web":"new.example.com"}},"differences":[
+          {"operation":"replace","path":"/domains","before":{"web":"old.example.com"},
+           "after":{"web":"new.example.com"}}
+        ]}
+        """);
+
+    ProcessResult diff = config("changes", "show");
+    diff.assertSuccess();
+    assertThat(diff.stdout()).contains("replace", "/domains",
+        "{\"web\":\"old.example.com\"}", "{\"web\":\"new.example.com\"}");
+
+    ProcessResult filtered = config("changes", "show", "--filter", "/domains", "-o", "json");
+    filtered.assertSuccess();
+    assertThat(filtered.stdout()).contains(
+        "\"present\"", "true", "\"staged\"", "new.example.com", "\"differences\"");
+    assertThat(platform.getRequests()).containsExactly(
+        "GET " + CONFIG_PATH + "/changes", "POST " + CONFIG_PATH + "/changes/filter");
+    assertThat(platform.getRequestBodies().get(1)).isEqualTo("{\"path\":\"/domains\"}");
+  }
+
+  @Test
+  void shouldDistinguishEmptyDiffFromAbsentLocalChanges() throws Exception {
+    platform.failWith(200, """
+        {"present":true,"staged":{},"differences":[]}
+        """);
+    ProcessResult empty = config("changes", "show");
+    empty.assertSuccess();
+    assertThat(empty.stdout()).contains(msg.projectConfigEmptyDiff());
+
+    platform.failWith(200, """
+        {"present":false,"staged":{},"differences":[]}
+        """);
+    ProcessResult absent = config("changes", "show");
+    absent.assertSuccess();
+    assertThat(absent.stdout()).contains(msg.projectConfigNoLocalChanges());
+  }
+
+
+  @Test
+  void shouldRejectConflictingConfigViews() throws Exception {
+    config("show", "--live", "--desired").assertExitCode(2);
+    assertThat(platform.getRequests()).isEmpty();
+  }
+
+  @Test
+  void shouldPreviewAndApplyChangesAfterApproval() throws Exception {
+    ProcessResult result = execWithStdin("yes\n", configArgs("changes", "apply"));
 
     result.assertSuccess();
-    assertThat(result.stdout()).contains(msg.projectPendingChangesEmpty());
+    assertThat(result.stderr()).contains("/domains", msg.projectConfigApplyConfirm());
+    assertThat(result.stderr().indexOf("/domains"))
+        .isLessThan(result.stderr().indexOf(msg.projectConfigApplyConfirm()));
+    assertThat(result.stdout()).contains(msg.projectConfigApplied(8));
+    assertThat(platform.getRequests()).containsExactly(
+        "GET " + CONFIG_PATH + "/changes",
+        "POST " + CONFIG_PATH + "/changes/apply");
+  }
+
+  @Test
+  void shouldPreviewAndDiscardChangesAfterApproval() throws Exception {
+    ProcessResult result = execWithStdin("y\n", configArgs("changes", "discard"));
+
+    result.assertSuccess();
+    assertThat(result.stderr()).contains("/domains", msg.projectConfigDiscardConfirm());
+    assertThat(platform.getRequests()).containsExactly(
+        "GET " + CONFIG_PATH + "/changes",
+        "DELETE " + CONFIG_PATH + "/changes");
+  }
+
+  @ParameterizedTest
+  @CsvSource({"apply, POST, /changes/apply", "discard, DELETE, /changes"})
+  void shouldUseExplicitScopeInsteadOfEnvironmentForChangeOperation(
+      String operation, String method, String path) throws Exception {
+    setEnv(PlatformContext.STREAMX_ORG, "default-org");
+    setEnv(PlatformContext.STREAMX_PROJECT, "production");
+    try {
+      ProcessResult result = execWithStdin("yes\n",
+          "project", "config", "changes", operation, "--org", "acme", "--project", "staging");
+
+      result.assertSuccess();
+      String stagingConfigPath = "/api/v1/organizations/acme/projects/staging/config";
+      assertThat(platform.getRequests()).containsExactly(
+          "GET " + stagingConfigPath + "/changes", method + " " + stagingConfigPath + path);
+    } finally {
+      clearEnv(PlatformContext.STREAMX_ORG);
+      clearEnv(PlatformContext.STREAMX_PROJECT);
+    }
+  }
+
+  @Test
+  void shouldRejectOptionsOutsideTheirConfigSubcommand() throws Exception {
+    ProcessResult misplacedProject = exec("project", "config", "changes",
+        "--project", "staging", "apply");
+    ProcessResult misplacedFilter = config("changes", "apply", "--filter", "/domains");
+
+    misplacedProject.assertExitCode(2);
+    assertThat(misplacedProject.stderr()).contains("--project");
+    misplacedFilter.assertExitCode(2);
+    assertThat(misplacedFilter.stderr()).contains("--filter");
+    assertThat(platform.getRequests()).isEmpty();
+  }
+
+  @Test
+  void shouldShowHelpForConfigGroupsWithoutRequestingConfiguration() throws Exception {
+    ProcessResult configHelp = exec("project", "config");
+    ProcessResult changesHelp = exec("project", "config", "changes");
+
+    configHelp.assertSuccess();
+    changesHelp.assertSuccess();
+    assertThat(configHelp.stdout()).contains("Commands:", "show", "changes")
+        .doesNotContain("--org", "--project", "--live", "--desired", "--output");
+    assertThat(changesHelp.stdout()).contains("Commands:", "show", "apply", "discard")
+        .doesNotContain("--org", "--project", "--filter", "--output");
+    assertThat(platform.getRequests()).isEmpty();
+  }
+
+  @Test
+  void shouldCancelApplyWhenApprovalIsDeclined() throws Exception {
+    ProcessResult result = execWithStdin("n\n", configArgs("changes", "apply"));
+
+    result.assertExitCode(1);
+    assertThat(result.stderr()).contains(msg.projectConfigChangesCancelled());
+    assertThat(platform.getRequests()).containsExactly("GET " + CONFIG_PATH + "/changes");
+  }
+
+  @Test
+  void shouldCancelDiscardWhenInputEnds() throws Exception {
+    ProcessResult result = execWithStdin("", configArgs("changes", "discard"));
+
+    result.assertExitCode(1);
+    assertThat(result.stderr()).contains(msg.projectConfigChangesCancelled());
+    assertThat(platform.getRequests()).containsExactly("GET " + CONFIG_PATH + "/changes");
+  }
+
+  @Test
+  void shouldSkipApplyWhenNoChangesAreStaged() throws Exception {
+    platform.failWith(200, """
+        {"present":false,"staged":{},"differences":[]}
+        """);
+
+    ProcessResult result = execWithStdin("", configArgs("changes", "apply"));
+
+    result.assertSuccess();
+    assertThat(result.stderr()).contains(msg.projectConfigNoLocalChanges());
+    assertThat(platform.getRequests()).containsExactly("GET " + CONFIG_PATH + "/changes");
+  }
+
+  private ProcessResult config(String... args) throws Exception {
+    return exec(configArgs(args));
+  }
+
+  private String[] configArgs(String... args) {
+    var command = new ArrayList<>(List.of("project", "config"));
+    command.addAll(List.of(args));
+    command.addAll(List.of("--org", ORG, "--project", PROJECT_ID));
+    return command.toArray(String[]::new);
   }
 
   /**
-   * A crafted project id must stay one path segment. Unencoded, "so-x/status" would route to the
-   * status endpoint instead of delete; the raw path is asserted because getPath() decodes it.
+   * A project id containing slashes must stay one path segment.
+   * The raw path is asserted because getPath() decodes it.
    */
   @Test
   void shouldEncodeProjectIdIntoASinglePathSegment() throws Exception {
-    exec("project", "delete", "-f", "so-x/status", "--org", ORG);
+    exec("project", "delete", "-f", "so-x/deployment/status", "--org", ORG);
 
     assertThat(platform.getRawRequests()).containsExactly(
-        "DELETE /api/v1/organizations/" + ORG + "/projects/so-x%2Fstatus");
+        "DELETE /api/v1/organizations/" + ORG + "/projects/so-x%2Fdeployment%2Fstatus");
   }
 
   @Test

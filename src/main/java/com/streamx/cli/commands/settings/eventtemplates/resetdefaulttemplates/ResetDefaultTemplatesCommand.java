@@ -7,7 +7,7 @@ import com.streamx.cli.config.StreamxHome;
 import com.streamx.cli.framework.AbstractCommand;
 import com.streamx.cli.framework.CliException;
 import com.streamx.cli.framework.CommandResult;
-import com.streamx.cli.framework.InteractivePicker;
+import com.streamx.cli.framework.InteractiveConfirmation;
 import com.streamx.cli.framework.PathUtils;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -43,12 +43,9 @@ public class ResetDefaultTemplatesCommand
     Path dir = StreamxHome.getStreamxHome().resolve(DefaultEventTemplates.DIRECTORY);
 
     if (!force) {
-
-      String prompt = msg.eventTemplatesResetConfirm(dir.toAbsolutePath().toString());
-      String answer = InteractivePicker.pick(prompt, null);
-      if (answer == null || !isYes(answer)) {
-        throw new CliException(msg.eventTemplatesResetCancelled());
-      }
+      InteractiveConfirmation.requireYes(
+          msg.eventTemplatesResetConfirm(dir.toAbsolutePath().toString()),
+          msg.eventTemplatesResetCancelled());
     }
 
     PathUtils.deleteRecursivelyIfExists(dir);
@@ -70,11 +67,6 @@ public class ResetDefaultTemplatesCommand
   public String getTextOutput(CommandResult<ResetDefaultTemplatesCommandResult> result) {
     ResetDefaultTemplatesCommandResult data = result.getData();
     return msg.eventTemplatesResetSucceeded(data.path(), data.templates().size());
-  }
-
-  private static boolean isYes(String answer) {
-    String s = answer.strip().toLowerCase();
-    return "y".equals(s) || "yes".equals(s);
   }
 
   private static List<String> listRestoredTemplateIds(Path dir) {
