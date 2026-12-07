@@ -783,19 +783,19 @@ public interface MessageProvider {
   @Message(id = 398, value = "Current project: %s")
   String currentProjectHeader(String projectId);
 
-  @Message(id = 399, value = "Staged clusters for project '%s': %s. "
+  @Message(id = 399, value = "Staged clusters for project '%s': %s.%n"
       + "Review staged changes with 'streamx project config changes show'.")
   String projectClustersSet(String projectId, String clusterIds);
 
-  @Message(id = 400, value = "Staged enabling cluster '%s' for project '%s'. "
+  @Message(id = 400, value = "Staged enabling cluster '%s' for project '%s'.%n"
       + "Review staged changes with 'streamx project config changes show'.")
   String projectClusterEnabled(String clusterId, String projectId);
 
-  @Message(id = 401, value = "Staged disabling cluster '%s' for project '%s'. "
+  @Message(id = 401, value = "Staged disabling cluster '%s' for project '%s'.%n"
       + "Review staged changes with 'streamx project config changes show'.")
   String projectClusterDisabled(String clusterId, String projectId);
 
-  @Message(id = 402, value = "Staged disabling all clusters for project '%s'. "
+  @Message(id = 402, value = "Staged disabling all clusters for project '%s'.%n"
       + "Review staged changes with 'streamx project config changes show'.")
   String projectClustersCleared(String projectId);
 

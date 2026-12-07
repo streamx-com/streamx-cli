@@ -95,8 +95,9 @@ class ProjectClustersCommandIT extends CliBaseIT {
         "PATCH " + CLUSTERS_PATH);
     assertThat(platform.getRequestBodies().get(1))
         .isEqualTo("[\"processing-eu-central\",\"edge-us-east\"]");
-    assertThat(result.stderr()).contains(
-        msg.projectClustersSet(PROJECT, "processing-eu-central, edge-us-east"));
+    assertThat(result.stderr().lines()).containsSequence(
+        "Staged clusters for project '" + PROJECT + "': processing-eu-central, edge-us-east.",
+        "Review staged changes with 'streamx project config changes show'.");
   }
 
   @Test
