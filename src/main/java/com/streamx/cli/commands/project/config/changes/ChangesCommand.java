@@ -20,7 +20,7 @@ import picocli.CommandLine;
 
 @CommandLine.Command(
     name = "changes",
-    header = "Manage local configuration changes",
+    header = "Manage staged configuration changes",
     subcommands = {ChangesCommand.Show.class, ChangesCommand.Apply.class,
         ChangesCommand.Discard.class}
 )
