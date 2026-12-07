@@ -4,6 +4,7 @@ import static com.streamx.cli.i18n.MessageProvider.msg;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.streamx.cli.commands.project.config.ConfigRequestCommand;
+import com.streamx.cli.config.Contexts;
 import com.streamx.cli.framework.AbstractCommandGroup;
 import com.streamx.cli.framework.CommandResult;
 import com.streamx.cli.framework.InteractiveConfirmation;
@@ -85,7 +86,12 @@ public class ChangesCommand extends AbstractCommandGroup {
         return null;
       }
 
-      System.err.println(formatChanges(changes));
+      System.err.println(String.join(System.lineSeparator(),
+          msg.currentContextHeader(Contexts.getActiveContext()),
+          msg.currentOrgHeader(context.org()),
+          msg.currentProjectHeader(context.project()),
+          "",
+          formatChanges(changes)));
       System.err.flush();
       if (!yes) {
         InteractiveConfirmation.requireYes(

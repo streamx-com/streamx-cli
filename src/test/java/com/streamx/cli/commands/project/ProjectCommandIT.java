@@ -440,6 +440,10 @@ class ProjectCommandIT extends CliBaseIT {
           "project", "config", "changes", operation, "--org", "acme", "--project", "staging");
 
       result.assertSuccess();
+      assertThat(result.stderr().lines()).containsSequence(
+          "Current context: default", "Current organization: acme", "Current project: staging", "");
+      assertThat(result.stderr().indexOf("Current project: staging"))
+          .isLessThan(result.stderr().indexOf("OPERATION"));
       String stagingConfigPath = "/api/v1/organizations/acme/projects/staging/config";
       assertThat(platform.getRequests()).containsExactly(
           "GET " + stagingConfigPath + "/changes", method + " " + stagingConfigPath + path);
