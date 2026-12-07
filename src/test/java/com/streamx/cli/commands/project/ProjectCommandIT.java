@@ -417,6 +417,19 @@ class ProjectCommandIT extends CliBaseIT {
   }
 
   @ParameterizedTest
+  @CsvSource({"apply, --yes, POST, /changes/apply", "discard, -y, DELETE, /changes"})
+  void shouldSkipConfirmationWhenYesIsProvided(
+      String operation, String flag, String method, String path) throws Exception {
+    ProcessResult result = config("changes", operation, flag);
+
+    result.assertSuccess();
+    assertThat(result.stderr()).contains("/domains")
+        .doesNotContain(msg.projectConfigApplyConfirm(), msg.projectConfigDiscardConfirm());
+    assertThat(platform.getRequests()).containsExactly(
+        "GET " + CONFIG_PATH + "/changes", method + " " + CONFIG_PATH + path);
+  }
+
+  @ParameterizedTest
   @CsvSource({"apply, POST, /changes/apply", "discard, DELETE, /changes"})
   void shouldUseExplicitScopeInsteadOfEnvironmentForChangeOperation(
       String operation, String method, String path) throws Exception {

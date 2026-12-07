@@ -74,6 +74,9 @@ public class ChangesCommand extends AbstractCommandGroup {
 
   abstract static class ChangeCommand<T> extends ConfigRequestCommand<T> {
 
+    @CommandLine.Option(names = {"-y", "--yes"}, description = "Skip the confirmation prompt")
+    private boolean yes;
+
     @Override
     protected final T request(ProjectConfigApi api, PlatformContext.OrgProject context) {
       CloudConfigDiffResponse changes = api.changes(context.org(), context.project(), null);
@@ -84,7 +87,10 @@ public class ChangesCommand extends AbstractCommandGroup {
 
       System.err.println(formatChanges(changes));
       System.err.flush();
-      InteractiveConfirmation.requireYes(confirmationPrompt(), msg.projectConfigChangesCancelled());
+      if (!yes) {
+        InteractiveConfirmation.requireYes(
+            confirmationPrompt(), msg.projectConfigChangesCancelled());
+      }
       return mutate(api, context);
     }
 
