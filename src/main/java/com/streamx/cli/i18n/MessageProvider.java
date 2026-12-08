@@ -684,9 +684,6 @@ public interface MessageProvider {
   @Message(id = 329, value = "At least one of --name or --description must be given")
   String projectUpdateNothingToDo();
 
-  @Message(id = 330, value = "No pending changes")
-  String projectPendingChangesEmpty();
-
   @Message(id = 354, value = "Refusing to send credentials over cleartext HTTP to '%s'.%n"
       + "Use an https:// platform URL (http:// is allowed only for localhost)")
   String platformCleartextHttpBlocked(String url);
@@ -786,20 +783,21 @@ public interface MessageProvider {
   @Message(id = 398, value = "Current project: %s")
   String currentProjectHeader(String projectId);
 
-  @Message(id = 399, value = "Project '%s' now runs on: %s")
+  @Message(id = 399, value = "Staged clusters for project '%s': %s.%n"
+      + "Review staged changes with 'streamx project config changes show'.")
   String projectClustersSet(String projectId, String clusterIds);
 
-  @Message(id = 400, value = "Cluster '%s' enabled for project '%s'")
+  @Message(id = 400, value = "Staged enabling cluster '%s' for project '%s'.%n"
+      + "Review staged changes with 'streamx project config changes show'.")
   String projectClusterEnabled(String clusterId, String projectId);
 
-  @Message(id = 401, value = "Cluster '%s' disabled for project '%s'")
+  @Message(id = 401, value = "Staged disabling cluster '%s' for project '%s'.%n"
+      + "Review staged changes with 'streamx project config changes show'.")
   String projectClusterDisabled(String clusterId, String projectId);
 
-  @Message(id = 402, value = "Cluster '%s' is already enabled for project '%s'")
-  String projectClusterAlreadyEnabled(String clusterId, String projectId);
-
-  @Message(id = 403, value = "Cluster '%s' is already disabled for project '%s'")
-  String projectClusterAlreadyDisabled(String clusterId, String projectId);
+  @Message(id = 402, value = "Staged disabling all clusters for project '%s'.%n"
+      + "Review staged changes with 'streamx project config changes show'.")
+  String projectClustersCleared(String projectId);
 
   @Message(id = 404, value = "Unknown cluster '%s'. Available clusters: %s")
   String projectClusterUnknown(String clusterId, String available);
@@ -858,4 +856,22 @@ public interface MessageProvider {
   @Message(id = 433, value = "Not authorized. The personal access token in "
       + "STREAMX_PLATFORM_TOKEN is invalid or has been revoked")
   String platformTokenUnauthorized();
+
+  @Message(id = 434, value = "No local configuration changes")
+  String projectConfigNoLocalChanges();
+
+  @Message(id = 435, value = "Local configuration changes are present, but the diff is empty")
+  String projectConfigEmptyDiff();
+
+  @Message(id = 437, value = "Applied project configuration (generation %d)")
+  String projectConfigApplied(long generation);
+
+  @Message(id = 438, value = "Apply the listed configuration changes? [y/N]")
+  String projectConfigApplyConfirm();
+
+  @Message(id = 439, value = "Discard the listed configuration changes? [y/N]")
+  String projectConfigDiscardConfirm();
+
+  @Message(id = 440, value = "Configuration change operation cancelled")
+  String projectConfigChangesCancelled();
 }
