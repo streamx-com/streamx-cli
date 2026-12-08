@@ -17,7 +17,7 @@ import picocli.CommandLine;
         "Connects the repository when the project has none yet, otherwise updates the connection.",
         "Use 'ssh-key set' first (or 'project create --ssh-private-key') for private repositories.",
         "",
-        "Connecting a writable repository can publish the previously pushed configuration to Git.",
+        "Connecting a writable repository can publish the already stored configuration to Git.",
         "Local changes stay staged until you run 'streamx project config changes apply'."
     }
 )
