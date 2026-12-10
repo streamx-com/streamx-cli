@@ -41,6 +41,15 @@ public class ProjectQuotaApi {
         .toList();
   }
 
+  public ProjectQuotaItem quotaItem(String orgId, String projectId, String quotaItemName) {
+    return clients.callList(
+            () -> api.listQuotaItems(orgId, projectId, null, null), ProjectQuotaItem.class)
+        .stream()
+        .filter(quotaItem -> quotaItem.getName().equals(quotaItemName))
+        .findFirst()
+        .orElse(null);
+  }
+
   public void requestQuotaIncrease(String orgId, String projectId, String quotaItemName,
       Integer newQuotaLimit, String increaseBusinessJustification) {
     ProjectQuotaIncreaseRequest body = new ProjectQuotaIncreaseRequest()

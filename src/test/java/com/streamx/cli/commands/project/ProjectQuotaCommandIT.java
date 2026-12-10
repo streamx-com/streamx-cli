@@ -17,6 +17,8 @@ import java.util.Properties;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 @QuarkusTest
 class ProjectQuotaCommandIT extends CliBaseIT {
@@ -25,6 +27,8 @@ class ProjectQuotaCommandIT extends CliBaseIT {
   private static final String PROJECT = "so-org-web-a1b2c";
   private static final String QUOTA_PATH =
       "/api/v1/organizations/" + ORG + "/projects/" + PROJECT + "/quota";
+  private static final String QUOTA_ITEM = "count/clusteritems.streamx.com";
+  private static final String JUSTIFICATION = "Add clusters for the production rollout";
 
   private StubProjectServer platform;
 
@@ -146,6 +150,92 @@ class ProjectQuotaCommandIT extends CliBaseIT {
           {"name":"count/serviceunititems.streamx.com","used":"4","max":"100"}
         ]
         """));
+  }
+
+  @Test
+  void shouldSubmitQuotaIncreaseRequest() throws Exception {
+    ProcessResult result = exec("project", "quota", "request-increase", QUOTA_ITEM,
+        "--org", ORG, "--project", PROJECT, "--limit", "8", "--justification", JUSTIFICATION);
+
+    result.assertSuccess();
+    assertThat(result.stderr()).contains(msg.projectQuotaIncreaseRequestSubmitted());
+    assertThat(platform.getRequests()).containsExactly(
+        "GET " + QUOTA_PATH, "POST " + QUOTA_PATH + "/increase-request");
+    ObjectMapper mapper = new ObjectMapper();
+    assertThat(mapper.readTree(platform.getRequestBodies().getLast()))
+        .isEqualTo(mapper.readTree("""
+            {
+              "quotaItemName": "%s",
+              "newQuotaLimit": 8,
+              "increaseBusinessJustification": "%s"
+            }
+            """.formatted(QUOTA_ITEM, JUSTIFICATION)));
+  }
+
+  @Test
+  void shouldSubmitQuotaIncreaseRequestForCurrentProject() throws Exception {
+    exec("context", "org", "use", ORG).assertSuccess();
+    exec("context", "project", "use", PROJECT).assertSuccess();
+
+    ProcessResult result = exec("project", "quota", "request-increase", QUOTA_ITEM,
+        "--limit", "8", "--justification", JUSTIFICATION);
+
+    result.assertSuccess();
+    assertThat(result.stderr()).contains(msg.projectQuotaIncreaseRequestSubmitted());
+    assertThat(platform.getRequests()).containsExactly(
+        "GET " + QUOTA_PATH, "POST " + QUOTA_PATH + "/increase-request");
+  }
+
+  @Test
+  void shouldRequireQuotaItemName() throws Exception {
+    ProcessResult result = exec("project", "quota", "request-increase",
+        "--org", ORG, "--project", PROJECT, "--limit", "8", "--justification", JUSTIFICATION);
+
+    result.assertExitCode(2);
+    assertThat(result.stderr()).contains("Missing required parameter: '<quotaItemName>'");
+    assertThat(platform.getRequests()).isEmpty();
+  }
+
+  @Test
+  void shouldRequireNewLimit() throws Exception {
+    ProcessResult result = exec("project", "quota", "request-increase", QUOTA_ITEM,
+        "--org", ORG, "--project", PROJECT, "--justification", JUSTIFICATION);
+
+    result.assertExitCode(2);
+    assertThat(result.stderr()).contains("Missing required option: '--limit=<limit>'");
+    assertThat(platform.getRequests()).isEmpty();
+  }
+
+  @Test
+  void shouldRequireJustification() throws Exception {
+    ProcessResult result = exec("project", "quota", "request-increase", QUOTA_ITEM,
+        "--org", ORG, "--project", PROJECT, "--limit", "8");
+
+    result.assertExitCode(2);
+    assertThat(result.stderr())
+        .contains("Missing required option: '--justification=<justification>'");
+    assertThat(platform.getRequests()).isEmpty();
+  }
+
+  @Test
+  void shouldShowMessageWhenQuotaItemDoesNotExist() throws Exception {
+    ProcessResult result = exec("project", "quota", "request-increase", "unknown-quota",
+        "--org", ORG, "--project", PROJECT, "--limit", "8", "--justification", JUSTIFICATION);
+
+    result.assertSuccess();
+    assertThat(result.stderr()).contains(msg.projectQuotaItemNotFound());
+    assertThat(platform.getRequests()).containsExactly("GET " + QUOTA_PATH);
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"3", "4"})
+  void shouldShowMessageWhenNewLimitIsNotHigher(String limit) throws Exception {
+    ProcessResult result = exec("project", "quota", "request-increase", QUOTA_ITEM,
+        "--org", ORG, "--project", PROJECT, "--limit", limit, "--justification", JUSTIFICATION);
+
+    result.assertSuccess();
+    assertThat(result.stderr()).contains(msg.projectQuotaNewLimitMustBeHigher());
+    assertThat(platform.getRequests()).containsExactly("GET " + QUOTA_PATH);
   }
 
   private static List<List<String>> quotaRows(ProcessResult result) {

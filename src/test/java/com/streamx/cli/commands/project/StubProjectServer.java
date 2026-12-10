@@ -130,6 +130,8 @@ public class StubProjectServer implements AutoCloseable {
       handleClusters(exchange, method);
     } else if (path.endsWith("/quota") && "GET".equals(method)) {
       respond(exchange, 200, quotaItems);
+    } else if (path.endsWith("/quota/increase-request") && "POST".equals(method)) {
+      respond(exchange, 204, "");
     } else if (path.endsWith("/projects")) {
       handleCollection(exchange, method, body);
     } else {
