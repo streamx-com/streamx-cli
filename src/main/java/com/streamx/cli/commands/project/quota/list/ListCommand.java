@@ -9,7 +9,7 @@ import com.streamx.cli.platform.OrgIdCompletionCandidates;
 import com.streamx.cli.platform.PlatformClients;
 import com.streamx.cli.platform.PlatformContext;
 import com.streamx.cli.platform.ProjectIdCompletionCandidates;
-import com.streamx.cli.platform.ProjectsApi;
+import com.streamx.cli.platform.ProjectQuotaApi;
 import com.streamx.cli.platform.generated.model.ProjectQuotaItem;
 import java.util.Arrays;
 import java.util.List;
@@ -37,28 +37,18 @@ public class ListCommand extends AbstractCommand<List<ProjectQuotaItem>> {
   public String projectId;
 
   @CommandLine.Option(
-      names = "--at-limit",
-      description = "Show only quotas at or above their limit"
+      names = "--usage-threshold",
+      description = "Show only quotas at or above given threshold, Takes values from 0.0 to 1.0"
   )
-  public boolean atLimit;
+  public Double usageThreshold;
 
   @Override
   public String getTextOutput(CommandResult<List<ProjectQuotaItem>> result) {
     List<ProjectQuotaItem> quotaItems = result.getData();
 
     if (quotaItems.isEmpty()) {
-      return atLimit ? msg.projectQuotaItemsLimitsNotReached() : msg.projectQuotaItemsListEmpty();
-    }
-
-    if (atLimit) {
-      return TextTable.render(
-          List.of("NAME", "USED", "MAX"),
-          quotaItems.stream()
-              .map(cluster -> Arrays.asList(
-                  cluster.getName(),
-                  cluster.getUsed(),
-                  cluster.getMax()))
-              .toList());
+      return usageThreshold != null ? msg.projectQuotaNoItemsWithinThreshold()
+          : msg.projectQuotaItemsListEmpty();
     }
 
     return TextTable.render(
@@ -79,11 +69,12 @@ public class ListCommand extends AbstractCommand<List<ProjectQuotaItem>> {
     orgId = context.org();
     projectId = context.project();
     try (PlatformClients client = PlatformClients.fromConfig()) {
-      if (atLimit) {
-        return new CommandResult<>(new ProjectsApi(client).quotaItemsAtLimit(orgId, projectId));
+      if (usageThreshold != null) {
+        return new CommandResult<>(new ProjectQuotaApi(client)
+            .quotaItemsWithThreshold(orgId, projectId, usageThreshold));
       }
 
-      return new CommandResult<>(new ProjectsApi(client).quotaItems(orgId, projectId));
+      return new CommandResult<>(new ProjectQuotaApi(client).quotaItems(orgId, projectId));
     }
   }
 }

@@ -94,20 +94,28 @@ class ProjectQuotaCommandIT extends CliBaseIT {
   }
 
   @Test
-  void shouldShowOnlyQuotaItemsAtOrAboveTheirLimits() throws Exception {
-    ProcessResult result = exec("project", "quota", "list", PROJECT, "--org", ORG, "--at-limit");
+  void shouldShowOnlyQuotaItemsAtOrAboveUsageThreshold() throws Exception {
+    platform.returnQuotaItems("""
+        [
+          {"name":"count/serviceunititems.streamx.com","used":"4","max":"100"},
+          {"name":"count/clusteritems.streamx.com","used":"3","max":"4"},
+          {"name":"count/configmapitems.streamx.com","used":"6","max":"5"}
+        ]
+        """);
+
+    ProcessResult result = exec("project", "quota", "list", PROJECT, "--org", ORG,
+        "--usage-threshold", "0.75");
 
     result.assertSuccess();
     assertThat(platform.getRequests()).containsExactly("GET " + QUOTA_PATH);
-    assertThat(result.stdout()).contains("NAME", "USED", "MAX");
-    assertThat(quotaRows(result)).contains(
-        List.of("count/clusteritems.streamx.com", "4", "4"),
-        List.of("count/configmapitems.streamx.com", "6", "5"));
-    assertThat(result.stdout()).doesNotContain("STATUS", "count/serviceunititems.streamx.com");
+    assertThat(result.stdout()).contains("NAME", "USED", "MAX", "STATUS");
+    assertThat(quotaRows(result)).containsExactly(
+        List.of("count/clusteritems.streamx.com", "3", "4", "Within limit"),
+        List.of("count/configmapitems.streamx.com", "6", "5", "Limit reached"));
   }
 
   @Test
-  void shouldShowMessageWhenNoQuotaItemsHaveReachedTheirLimits() throws Exception {
+  void shouldShowMessageWhenNoQuotaItemsMeetUsageThreshold() throws Exception {
     platform.returnQuotaItems("""
         [
           {"name":"count/serviceunititems.streamx.com","used":"4","max":"100"},
@@ -115,11 +123,12 @@ class ProjectQuotaCommandIT extends CliBaseIT {
         ]
         """);
 
-    ProcessResult result = exec("project", "quota", "list", PROJECT, "--org", ORG, "--at-limit");
+    ProcessResult result = exec("project", "quota", "list", PROJECT, "--org", ORG,
+        "--usage-threshold", "0.8");
 
     result.assertSuccess();
     assertThat(platform.getRequests()).containsExactly("GET " + QUOTA_PATH);
-    assertThat(result.stdout().strip()).isEqualTo(msg.projectQuotaItemsLimitsNotReached());
+    assertThat(result.stdout().strip()).isEqualTo(msg.projectQuotaNoItemsWithinThreshold());
   }
 
   @Test

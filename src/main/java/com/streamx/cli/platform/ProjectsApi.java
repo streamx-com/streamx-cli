@@ -5,7 +5,6 @@ import com.streamx.cli.platform.generated.api.StatusResourceApi;
 import com.streamx.cli.platform.generated.model.CreateProjectRequest;
 import com.streamx.cli.platform.generated.model.CreateProjectRequestRepository;
 import com.streamx.cli.platform.generated.model.Project;
-import com.streamx.cli.platform.generated.model.ProjectQuotaItem;
 import com.streamx.cli.platform.generated.model.ProjectRequest;
 import com.streamx.cli.platform.generated.model.ProjectStatus;
 import java.util.Comparator;
@@ -81,25 +80,5 @@ public class ProjectsApi {
   public ProjectStatus status(String orgId, String projectId) {
     StatusResourceApi statusApi = clients.api(StatusResourceApi.class);
     return clients.call(() -> statusApi.status(orgId, projectId, null, null), ProjectStatus.class);
-  }
-
-  public List<ProjectQuotaItem> quotaItems(String orgId, String projectId) {
-    return clients.callList(
-        () -> api.listQuotaItems(orgId, projectId, null, null), ProjectQuotaItem.class)
-        .stream()
-        .sorted(Comparator.comparing(
-            ProjectQuotaItem::getName, Comparator.nullsLast(String::compareTo)))
-        .toList();
-  }
-
-  public List<ProjectQuotaItem> quotaItemsAtLimit(String orgId, String projectId) {
-    return clients.callList(
-            () -> api.listQuotaItems(orgId, projectId, null, null), ProjectQuotaItem.class)
-        .stream()
-        .filter((quotaItem) ->
-            Integer.parseInt(quotaItem.getUsed()) >= Integer.parseInt(quotaItem.getMax()))
-        .sorted(Comparator.comparing(
-            ProjectQuotaItem::getName, Comparator.nullsLast(String::compareTo)))
-        .toList();
   }
 }

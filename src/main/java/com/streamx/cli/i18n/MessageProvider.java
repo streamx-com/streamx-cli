@@ -878,6 +878,6 @@ public interface MessageProvider {
   @Message(id = 441, value = "No quota items found")
   String projectQuotaItemsListEmpty();
 
-  @Message(id = 442, value = "No quota items have reached their limits")
-  String projectQuotaItemsLimitsNotReached();
+  @Message(id = 442, value = "No quota items are at or above the specified usage threshold.")
+  String projectQuotaNoItemsWithinThreshold();
 }
