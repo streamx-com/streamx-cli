@@ -153,6 +153,55 @@ class ProjectQuotaCommandIT extends CliBaseIT {
   }
 
   @Test
+  void shouldCompleteQuotaItemNamesForExplicitOrgAndProject() throws Exception {
+    ProcessResult result = exec("__complete-quota-item-names", ORG, PROJECT);
+
+    result.assertSuccess();
+    assertThat(platform.getRequests()).containsExactly("GET " + QUOTA_PATH);
+    assertThat(result.stdout().lines()).containsExactly(
+        QUOTA_ITEM, "count/configmapitems.streamx.com", "count/serviceunititems.streamx.com");
+  }
+
+  @ParameterizedTest
+  @ValueSource(booleans = {false, true})
+  void shouldCompleteQuotaItemNamesForCurrentOrgAndProject(boolean passEmptyArguments)
+      throws Exception {
+    exec("context", "org", "use", ORG).assertSuccess();
+    exec("context", "project", "use", PROJECT).assertSuccess();
+
+    ProcessResult result = passEmptyArguments
+        ? exec("__complete-quota-item-names", "", "")
+        : exec("__complete-quota-item-names");
+
+    result.assertSuccess();
+    assertThat(platform.getRequests()).containsExactly("GET " + QUOTA_PATH);
+    assertThat(result.stdout().lines()).containsExactly(
+        QUOTA_ITEM, "count/configmapitems.streamx.com", "count/serviceunititems.streamx.com");
+  }
+
+  @Test
+  void shouldReturnNoQuotaItemCompletionsForEmptyQuotaList() throws Exception {
+    platform.returnNoQuotaItems();
+
+    ProcessResult result = exec("__complete-quota-item-names", ORG, PROJECT);
+
+    result.assertSuccess();
+    assertThat(platform.getRequests()).containsExactly("GET " + QUOTA_PATH);
+    assertThat(result.stdout()).isEmpty();
+  }
+
+  @Test
+  void shouldReturnNoQuotaItemCompletionsWhenLookupFails() throws Exception {
+    platform.failWith(500, "Internal server error");
+
+    ProcessResult result = exec("__complete-quota-item-names", ORG, PROJECT);
+
+    result.assertSuccess();
+    assertThat(platform.getRequests()).containsExactly("GET " + QUOTA_PATH);
+    assertThat(result.stdout()).isEmpty();
+  }
+
+  @Test
   void shouldSubmitQuotaIncreaseRequest() throws Exception {
     ProcessResult result = exec("project", "quota", "request-increase", QUOTA_ITEM,
         "--org", ORG, "--project", PROJECT, "--limit", "8", "--justification", JUSTIFICATION);

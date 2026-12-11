@@ -9,6 +9,7 @@ import com.streamx.cli.platform.PlatformClients;
 import com.streamx.cli.platform.PlatformContext;
 import com.streamx.cli.platform.ProjectIdCompletionCandidates;
 import com.streamx.cli.platform.ProjectQuotaApi;
+import com.streamx.cli.platform.ProjectQuotaItemNameCompletionCandidates;
 import com.streamx.cli.platform.generated.model.ProjectQuotaItem;
 import picocli.CommandLine;
 
@@ -35,7 +36,8 @@ public class RequestIncreaseCommand extends AbstractSilentCommand {
 
   @CommandLine.Parameters(
       index = "0",
-      description = "Name of the quota item to increase" // TODO: Add completions
+      description = "Name of the quota item to increase",
+      completionCandidates = ProjectQuotaItemNameCompletionCandidates.class
   )
   public String quotaItemName;
 
