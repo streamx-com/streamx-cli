@@ -6,6 +6,7 @@ import com.streamx.cli.commands.project.create.CreateCommand;
 import com.streamx.cli.commands.project.delete.DeleteCommand;
 import com.streamx.cli.commands.project.get.GetCommand;
 import com.streamx.cli.commands.project.list.ListCommand;
+import com.streamx.cli.commands.project.quota.QuotaCommand;
 import com.streamx.cli.commands.project.repo.RepoCommand;
 import com.streamx.cli.commands.project.status.StatusCommand;
 import com.streamx.cli.commands.project.update.UpdateCommand;
@@ -24,7 +25,8 @@ import picocli.CommandLine;
         ListCommand.class,
         RepoCommand.class,
         StatusCommand.class,
-        UpdateCommand.class
+        UpdateCommand.class,
+        QuotaCommand.class,
     }
 )
 public class ProjectCommand extends AbstractCommandGroup {

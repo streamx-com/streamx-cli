@@ -71,6 +71,17 @@ class CompletionCommandIT extends CliBaseIT {
   }
 
   @Test
+  void shouldEmitDynamicQuotaItemNameCompletionForRequestIncrease() throws Exception {
+    ProcessResult result = exec("completion", "zsh");
+
+    result.assertSuccess();
+    assertThat(result.stdout()).contains(
+        "':Name of the quota item to increase:($(streamx __complete-quota-item-names "
+            + "\"${words[${words[(i)--org]}+1]}\" \"${words[${words[(i)--project]}+1]}\" "
+            + "2>/dev/null))'");
+  }
+
+  @Test
   void shouldHideInternalCompleteTemplateIdsCommandFromZshSubcommands() throws Exception {
     ProcessResult result = exec("completion", "zsh");
     result.assertSuccess();

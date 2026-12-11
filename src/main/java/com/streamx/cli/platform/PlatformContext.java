@@ -41,6 +41,10 @@ public final class PlatformContext {
     return env != null ? env : StreamxHome.readCurrentProject();
   }
 
+  public static String completionProject(String projectArg) {
+    return projectArg == null || projectArg.isBlank() ? effectiveProject() : projectArg;
+  }
+
   public static String requireOrg(String orgArg) {
     if (orgArg != null && !orgArg.isBlank()) {
       return orgArg;

@@ -12,6 +12,7 @@ import com.streamx.cli.platform.InvitedEmailCompletionCandidates;
 import com.streamx.cli.platform.OrgIdCompletionCandidates;
 import com.streamx.cli.platform.OrgMemberIdCompletionCandidates;
 import com.streamx.cli.platform.ProjectIdCompletionCandidates;
+import com.streamx.cli.platform.ProjectQuotaItemNameCompletionCandidates;
 import java.io.File;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -27,6 +28,9 @@ public final class ZshCompletionGenerator {
   // Zsh-specific expression which stores the value typed after --org.
   // Passed to other completions that depend on the --org value.
   private static final String ORG_OPTION_VALUE = "\"${words[${words[(i)--org]}+1]}\"";
+  // Zsh-specific expression which stores the value typed after --project.
+  // Passed to other completions that depend on the --project value.
+  private static final String PROJECT_OPTION_VALUE = "\"${words[${words[(i)--project]}+1]}\"";
 
   private ZshCompletionGenerator() {
   }
@@ -241,6 +245,10 @@ public final class ZshCompletionGenerator {
     }
     if (completionCandidates instanceof ClusterIdCompletionCandidates) {
       return "($(streamx __complete-cluster-ids " + ORG_OPTION_VALUE + " 2>/dev/null))";
+    }
+    if (completionCandidates instanceof ProjectQuotaItemNameCompletionCandidates) {
+      return "($(streamx __complete-quota-item-names " + ORG_OPTION_VALUE + " "
+          + PROJECT_OPTION_VALUE + " 2>/dev/null))";
     }
     // Any remaining candidates are a fixed list (e.g. roles); the dynamic ones are handled above.
     if (completionCandidates != null) {
