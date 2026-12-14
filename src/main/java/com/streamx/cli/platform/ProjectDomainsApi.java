@@ -3,14 +3,12 @@ package com.streamx.cli.platform;
 import static com.streamx.cli.i18n.MessageProvider.msg;
 
 import com.streamx.cli.framework.CliException;
-import com.streamx.cli.platform.domains.generated.api.DomainsApi;
-import com.streamx.cli.platform.domains.generated.api.ProjectConfigChangesResourceApi;
-import com.streamx.cli.platform.domains.generated.model.CloudConfigDiffPathRequest;
-import com.streamx.cli.platform.domains.generated.model.CloudConfigDiffResponse;
-import com.streamx.cli.platform.domains.generated.model.DomainRequest;
-import com.streamx.cli.platform.domains.generated.model.DomainStatus;
-import com.streamx.cli.platform.domains.generated.model.ProjectDomainDnsRecords;
-import com.streamx.cli.platform.domains.generated.model.ProjectDomains;
+import com.streamx.cli.platform.generated.api.DomainsApi;
+import com.streamx.cli.platform.generated.model.CloudConfigDiffResponse;
+import com.streamx.cli.platform.generated.model.DomainRequest;
+import com.streamx.cli.platform.generated.model.DomainStatus;
+import com.streamx.cli.platform.generated.model.ProjectDomainDnsRecords;
+import com.streamx.cli.platform.generated.model.ProjectDomains;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -63,11 +61,8 @@ public class ProjectDomainsApi {
   }
 
   public Map<String, String> staged(String orgId, String projectId) {
-    ProjectConfigChangesResourceApi changes = clients.api(ProjectConfigChangesResourceApi.class);
-    CloudConfigDiffPathRequest filter = new CloudConfigDiffPathRequest().path("/domains");
-    CloudConfigDiffResponse diff = call(projectId, () -> clients.call(
-        () -> changes.filterProjectConfigChanges(orgId, projectId, filter, null, null),
-        CloudConfigDiffResponse.class));
+    CloudConfigDiffResponse diff = call(projectId,
+        () -> new ProjectConfigApi(clients).changes(orgId, projectId, "/domains"));
     Map<String, String> domains = diff.getStaged().getDomains();
     return domains == null ? Map.of() : domains;
   }

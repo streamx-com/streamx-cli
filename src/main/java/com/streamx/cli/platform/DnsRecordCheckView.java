@@ -1,9 +1,9 @@
 package com.streamx.cli.platform;
 
-import com.streamx.cli.platform.domains.generated.model.DomainStatusRecordsInner;
-import com.streamx.cli.platform.domains.generated.model.DomainStatusRecordsInner.PurposeEnum;
-import com.streamx.cli.platform.domains.generated.model.DomainStatusRecordsInner.StatusEnum;
-import com.streamx.cli.platform.domains.generated.model.DomainStatusRecordsInner.TypeEnum;
+import com.streamx.cli.platform.generated.model.DomainStatusRecordsInner;
+import com.streamx.cli.platform.generated.model.DomainStatusRecordsInner.PurposeEnum;
+import com.streamx.cli.platform.generated.model.DomainStatusRecordsInner.StatusEnum;
+import com.streamx.cli.platform.generated.model.DomainStatusRecordsInner.TypeEnum;
 import io.quarkus.runtime.annotations.RegisterForReflection;
 import java.util.List;
 

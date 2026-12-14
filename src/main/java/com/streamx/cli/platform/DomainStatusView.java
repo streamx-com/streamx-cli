@@ -1,9 +1,9 @@
 package com.streamx.cli.platform;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
-import com.streamx.cli.platform.domains.generated.model.DomainStatus;
-import com.streamx.cli.platform.domains.generated.model.DomainStatus.DnsChecksEnum;
-import com.streamx.cli.platform.domains.generated.model.DomainStatus.TlsCertificateEnum;
+import com.streamx.cli.platform.generated.model.DomainStatus;
+import com.streamx.cli.platform.generated.model.DomainStatus.DnsChecksEnum;
+import com.streamx.cli.platform.generated.model.DomainStatus.TlsCertificateEnum;
 import io.quarkus.runtime.annotations.RegisterForReflection;
 import java.util.List;
 

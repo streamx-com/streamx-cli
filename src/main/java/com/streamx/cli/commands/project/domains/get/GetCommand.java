@@ -2,9 +2,9 @@ package com.streamx.cli.commands.project.domains.get;
 
 import static com.streamx.cli.i18n.MessageProvider.msg;
 
+import com.streamx.cli.commands.project.ProjectScopedOptions;
 import com.streamx.cli.commands.project.domains.DomainsSupport;
 import com.streamx.cli.commands.project.domains.DurationConverter;
-import com.streamx.cli.commands.project.repo.ProjectScopedOptions;
 import com.streamx.cli.framework.AbstractCommand;
 import com.streamx.cli.framework.CliException;
 import com.streamx.cli.framework.CommandResult;
@@ -17,8 +17,8 @@ import com.streamx.cli.platform.PlatformClients;
 import com.streamx.cli.platform.PlatformContext;
 import com.streamx.cli.platform.ProjectDomainView;
 import com.streamx.cli.platform.ProjectDomainsApi;
-import com.streamx.cli.platform.domains.generated.model.DomainStatus.DnsChecksEnum;
-import com.streamx.cli.platform.domains.generated.model.DomainStatusRecordsInner.StatusEnum;
+import com.streamx.cli.platform.generated.model.DomainStatus.DnsChecksEnum;
+import com.streamx.cli.platform.generated.model.DomainStatusRecordsInner.StatusEnum;
 import java.time.Duration;
 import picocli.CommandLine;
 

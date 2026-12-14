@@ -2,8 +2,8 @@ package com.streamx.cli.commands.project.domains.remove;
 
 import static com.streamx.cli.i18n.MessageProvider.msg;
 
+import com.streamx.cli.commands.project.ProjectScopedOptions;
 import com.streamx.cli.commands.project.domains.DomainsSupport;
-import com.streamx.cli.commands.project.repo.ProjectScopedOptions;
 import com.streamx.cli.framework.AbstractSilentCommand;
 import com.streamx.cli.framework.CommandResult;
 import com.streamx.cli.framework.DeleteConfirmation;

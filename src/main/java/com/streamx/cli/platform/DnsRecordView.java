@@ -1,7 +1,7 @@
 package com.streamx.cli.platform;
 
-import com.streamx.cli.platform.domains.generated.model.ProjectDomainDnsRecordsDnsRecordsInner;
-import com.streamx.cli.platform.domains.generated.model.ProjectDomainDnsRecordsDnsRecordsInner.TypeEnum;
+import com.streamx.cli.platform.generated.model.ProjectDomainDnsRecordsDnsRecordsInner;
+import com.streamx.cli.platform.generated.model.ProjectDomainDnsRecordsDnsRecordsInner.TypeEnum;
 import io.quarkus.runtime.annotations.RegisterForReflection;
 
 @RegisterForReflection

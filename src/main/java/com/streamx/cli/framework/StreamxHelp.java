@@ -160,7 +160,7 @@ public final class StreamxHelp extends Help {
         members.add(requiredOptionSynopsis(option));
       }
     }
-    return String.join(" ", members);
+    return String.join(group.exclusive() ? " | " : " ", members);
   }
 
   private static String positionalSynopsis(PositionalParamSpec param) {

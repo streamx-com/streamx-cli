@@ -283,18 +283,18 @@ class ProjectDomainsCommandIT extends CliBaseIT {
   @Test
   void reviewDiscardAndApplyUseProjectWideStaging() throws Exception {
     domains("add", "news", "news.example.com").assertSuccess();
-    ProcessResult review = exec("project", "staged-changes", "--org", ORG, "--project", PROJECT,
-        "-o", "json");
+    ProcessResult review = exec("project", "config", "changes", "show",
+        "--org", ORG, "--project", PROJECT, "-o", "json");
     review.assertSuccess();
     assertThat(review.stdout()).contains("news.example.com");
     assertThat(domains("list").stdout()).doesNotContain("news.example.com");
 
-    exec("project", "staged-changes", "--org", ORG, "--project", PROJECT, "--discard")
+    exec("project", "config", "changes", "discard", "--org", ORG, "--project", PROJECT, "-y")
         .assertSuccess();
     assertThat(exec("__complete-domains", "--staged", ORG, PROJECT).stdout())
         .doesNotContain("news.example.com");
     domains("add", "news", "news.example.com").assertSuccess();
-    exec("project", "staged-changes", "--org", ORG, "--project", PROJECT, "--apply")
+    exec("project", "config", "changes", "apply", "--org", ORG, "--project", PROJECT, "-y")
         .assertSuccess();
     assertThat(domains("list").stdout()).contains("news.example.com");
   }

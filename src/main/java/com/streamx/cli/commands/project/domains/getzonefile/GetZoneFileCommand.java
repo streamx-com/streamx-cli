@@ -1,7 +1,7 @@
 package com.streamx.cli.commands.project.domains.getzonefile;
 
+import com.streamx.cli.commands.project.ProjectScopedOptions;
 import com.streamx.cli.commands.project.domains.DomainsSupport;
-import com.streamx.cli.commands.project.repo.ProjectScopedOptions;
 import com.streamx.cli.framework.AbstractCommand;
 import com.streamx.cli.framework.CommandResult;
 import com.streamx.cli.framework.CommonOptions;

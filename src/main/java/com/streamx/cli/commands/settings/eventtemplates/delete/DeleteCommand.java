@@ -8,6 +8,7 @@ import com.streamx.cli.commands.settings.eventtemplates.NonDefaultTemplateIdComp
 import com.streamx.cli.framework.AbstractCommand;
 import com.streamx.cli.framework.CliException;
 import com.streamx.cli.framework.CommandResult;
+import com.streamx.cli.framework.InteractiveConfirmation;
 import com.streamx.cli.framework.InteractivePicker;
 import java.io.IOException;
 import java.nio.file.Files;
@@ -61,11 +62,8 @@ public class DeleteCommand extends AbstractCommand<DeleteCommandResult> {
     }
 
     if (!force) {
-      String answer = InteractivePicker.pick(
-          msg.eventTemplateDeleteConfirm(found.id(), found.path()), null);
-      if (answer == null || !isYes(answer)) {
-        throw new CliException(msg.eventTemplateDeleteCancelled());
-      }
+      InteractiveConfirmation.requireYes(msg.eventTemplateDeleteConfirm(found.id(), found.path()),
+          msg.eventTemplateDeleteCancelled());
     }
 
     Path file = Path.of(found.path());
@@ -98,10 +96,5 @@ public class DeleteCommand extends AbstractCommand<DeleteCommandResult> {
     final String resolved = input;
     return EventTemplateCatalog.findById(resolved)
         .orElseThrow(() -> new CliException(msg.eventTemplateNotFound(resolved)));
-  }
-
-  private static boolean isYes(String answer) {
-    String s = answer.strip().toLowerCase();
-    return "y".equals(s) || "yes".equals(s);
   }
 }
