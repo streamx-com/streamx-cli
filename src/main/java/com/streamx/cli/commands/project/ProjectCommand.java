@@ -25,6 +25,7 @@ import picocli.CommandLine;
         ListCommand.class,
         PendingChangesCommand.class,
         RepoCommand.class,
+        StagedChangesCommand.class,
         StatusCommand.class,
         UpdateCommand.class
     }

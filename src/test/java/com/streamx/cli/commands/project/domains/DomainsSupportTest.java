@@ -5,11 +5,11 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.streamx.cli.platform.DnsRecordView;
 import com.streamx.cli.platform.ProjectDomainView;
-import com.streamx.cli.platform.generated.model.DomainStatus.DnsChecksEnum;
-import com.streamx.cli.platform.generated.model.DomainStatus.TlsCertificateEnum;
-import com.streamx.cli.platform.generated.model.DomainStatusRecordsInner.StatusEnum;
-import com.streamx.cli.platform.generated.model.RecheckDomainDns200Response.StateEnum;
-import com.streamx.cli.platform.generated.model.RecheckDomainDns200ResponseDnsRecordsInner.TypeEnum;
+import com.streamx.cli.platform.domains.generated.model.CheckDomainDns200Response.StateEnum;
+import com.streamx.cli.platform.domains.generated.model.DomainStatus.DnsChecksEnum;
+import com.streamx.cli.platform.domains.generated.model.DomainStatus.TlsCertificateEnum;
+import com.streamx.cli.platform.domains.generated.model.DomainStatusRecordsInner.StatusEnum;
+import com.streamx.cli.platform.domains.generated.model.ProjectDomainDnsRecordsDnsRecordsInner.TypeEnum;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 

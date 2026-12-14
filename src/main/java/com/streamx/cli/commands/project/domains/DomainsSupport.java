@@ -7,18 +7,15 @@ import com.streamx.cli.framework.DetailsView;
 import com.streamx.cli.framework.TextTable;
 import com.streamx.cli.platform.DnsRecordView;
 import com.streamx.cli.platform.ProjectDomainView;
-import com.streamx.cli.platform.ProjectDomainsApi;
-import com.streamx.cli.platform.generated.model.DomainStatus.DnsChecksEnum;
-import com.streamx.cli.platform.generated.model.DomainStatus.TlsCertificateEnum;
-import com.streamx.cli.platform.generated.model.DomainStatusRecordsInner.StatusEnum;
-import com.streamx.cli.platform.generated.model.RecheckDomainDns200Response.StateEnum;
-import com.streamx.cli.platform.generated.model.RecheckDomainDns200ResponseDnsRecordsInner.TypeEnum;
+import com.streamx.cli.platform.domains.generated.model.CheckDomainDns200Response.StateEnum;
+import com.streamx.cli.platform.domains.generated.model.DomainStatus.DnsChecksEnum;
+import com.streamx.cli.platform.domains.generated.model.DomainStatus.TlsCertificateEnum;
+import com.streamx.cli.platform.domains.generated.model.DomainStatusRecordsInner.StatusEnum;
+import com.streamx.cli.platform.domains.generated.model.ProjectDomainDnsRecordsDnsRecordsInner.TypeEnum;
 import java.time.Duration;
 import java.util.Arrays;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
-import java.util.Map;
 import java.util.Optional;
 import java.util.stream.Collectors;
 
@@ -27,22 +24,12 @@ public final class DomainsSupport {
 
   // Shorter waits for tests.
   public static final String POLL_INTERVAL_MS = "STREAMX_DOMAINS_POLL_INTERVAL_MS";
-  // A project with a repository applies a change once its repository deployment syncs.
-  private static final Duration APPLY_POLL_INTERVAL = Duration.ofSeconds(3);
-  private static final int APPLY_POLLS = 40;
 
   private DomainsSupport() {
   }
 
   public static String normalizeDomain(String domain) {
     return domain.trim().toLowerCase(Locale.ROOT);
-  }
-
-  /** The domains as the API takes them: domain names by ID, in the listed order. */
-  public static Map<String, String> domainNamesById(List<ProjectDomainView> domains) {
-    Map<String, String> byId = new LinkedHashMap<>();
-    domains.forEach(domain -> byId.put(domain.id(), domain.domain()));
-    return byId;
   }
 
   /** Finds a domain by its normalized ID or domain name. */
@@ -57,24 +44,6 @@ public final class DomainsSupport {
       String projectId) {
     return findDomain(domains, domain)
         .orElseThrow(() -> new CliException(msg.domainNotConfigured(domain, projectId)));
-  }
-
-  /**
-   * Waits until the API returns the expected domain names and IDs. Returns false if the
-   * configured polling limit is reached first.
-   */
-  public static boolean waitForDomainsToApply(ProjectDomainsApi api, String orgId, String projectId,
-      Map<String, String> expected) {
-    Duration interval = resolvePollInterval(APPLY_POLL_INTERVAL);
-    for (int poll = 0; poll <= APPLY_POLLS; poll++) {
-      if (poll > 0) {
-        sleep(interval);
-      }
-      if (domainNamesById(api.list(orgId, projectId)).equals(expected)) {
-        return true;
-      }
-    }
-    return false;
   }
 
   public static Duration resolvePollInterval(Duration standard) {
@@ -177,7 +146,7 @@ public final class DomainsSupport {
   }
 
   public static String formatDomainDetails(ProjectDomainView domain) {
-    String details = new DetailsView()
+    return new DetailsView()
         .row("Domain ID", domain.id())
         .row("Domain name", domain.domain())
         .row("DNS checks", describeDnsCheckState(domain))
@@ -187,8 +156,6 @@ public final class DomainsSupport {
         .row("Next check", domain.nextCheckAt())
         .row("DNS checks passed at", domain.verifiedAt())
         .render();
-    return details + System.lineSeparator() + System.lineSeparator()
-        + formatDnsRecordsTable(domain.dnsRecords());
   }
 
   public static String formatDnsRecordsTable(List<DnsRecordView> records) {

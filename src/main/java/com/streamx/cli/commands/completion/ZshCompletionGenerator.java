@@ -13,6 +13,7 @@ import com.streamx.cli.platform.InvitedEmailCompletionCandidates;
 import com.streamx.cli.platform.OrgIdCompletionCandidates;
 import com.streamx.cli.platform.OrgMemberIdCompletionCandidates;
 import com.streamx.cli.platform.ProjectIdCompletionCandidates;
+import com.streamx.cli.platform.StagedDomainCompletionCandidates;
 import java.io.File;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -212,6 +213,11 @@ public final class ZshCompletionGenerator {
 
   private static String getCompletionAction(
       Class<?> type, OptionSpec opt, Iterable<String> completionCandidates) {
+    if (completionCandidates instanceof StagedDomainCompletionCandidates) {
+      return "($(_streamx_complete_scoped __complete-domains --staged "
+          + CompletionScope.value("--org") + " " + CompletionScope.value("--project")
+          + " 2>/dev/null))";
+    }
     if (completionCandidates instanceof DomainCompletionCandidates) {
       return "($(_streamx_complete_scoped __complete-domains "
           + CompletionScope.value("--org") + " " + CompletionScope.value("--project")

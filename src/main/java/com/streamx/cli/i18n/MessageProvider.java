@@ -865,19 +865,9 @@ public interface MessageProvider {
   @Message(id = 441, value = "Domain '%s' is not configured for project '%s'")
   String domainNotConfigured(String domain, String projectId);
 
-  @Message(id = 442, value = "Domain '%s' is already configured for project '%s'")
-  String domainAlreadyAdded(String domain, String projectId);
-
-  @Message(id = 443, value = "Domain '%s' added to project '%s'")
+  @Message(id = 443, value = "Addition of domain '%s' staged for project '%s'."
+      + " Review with 'streamx project staged-changes'.")
   String domainAdded(String domain, String projectId);
-
-  @Message(id = 444, value = "Create these DNS records at your DNS provider, then run "
-      + "'streamx project domains recheck %s --wait'")
-  String domainAddNextStep(String domain);
-
-  @Message(id = 445, value = "The change was saved, but project '%s' has not applied it yet. Run "
-      + "'streamx project status' for details.")
-  String domainsChangeNotApplied(String projectId);
 
   @Message(id = 446, value = "Removing domain '%s' will stop the project from serving it")
   String domainRemoveWarning(String domain);
@@ -885,12 +875,9 @@ public interface MessageProvider {
   @Message(id = 447, value = "Type '%s' to confirm removal")
   String domainRemoveConfirmPrompt(String domain);
 
-  @Message(id = 448, value = "Domain '%s' removed from project '%s'")
+  @Message(id = 448, value = "Removal of domain '%s' staged for project '%s'."
+      + " Review with 'streamx project staged-changes'.")
   String domainRemoved(String domain, String projectId);
-
-  @Message(id = 449, value = "Remove TXT value '%s' from '%s'. Keep other TXT values. Remove CNAME "
-      + "'%s' if no other project uses this domain.")
-  String domainRemoveDnsCleanup(String txtValue, String txtName, String cnameName);
 
   @Message(id = 451, value = "DNS checks for '%s' have already passed")
   String domainDnsChecksAlreadyPassed(String domain);
@@ -980,9 +967,6 @@ public interface MessageProvider {
       + "'streamx project domains get %1$s' for the required value.")
   String domainAcmeDelegationRecordInvalid(String domain);
 
-  @Message(id = 487, value = "Domain ID '%s' is already used by '%s'. Choose another ID.")
-  String domainIdTaken(String id, String domain);
-
   @Message(id = 488, value = "No mesh route uses domain '%s'.")
   String domainNotInMeshRoutes(String domain);
 
@@ -1053,4 +1037,8 @@ public interface MessageProvider {
 
   @Message(id = 509, value = "DNS record")
   String domainRecordTitle();
+
+  @Message(id = 511,
+      value = "Only an organization editor or owner can access domain setup details.")
+  String domainSetupRequiresEditor();
 }

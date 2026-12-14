@@ -22,6 +22,7 @@
     <compiler-plugin.version>3.13.0</compiler-plugin.version>
     <checkstyle-plugin.version>3.6.0</checkstyle-plugin.version>
     <streamx.version>2.1.0-dev.16</streamx.version>
+    <domains-openapi.version>2.7.0-SNAPSHOT</domains-openapi.version>
     <aggregated-openapi.version>2.6.0-SNAPSHOT</aggregated-openapi.version>
     <cloudevents.version>4.0.1</cloudevents.version>
 
@@ -321,10 +322,25 @@
                   <artifactId>streamx-platform-aggregated-openapi</artifactId>
                   <version>${aggregated-openapi.version}</version>
                   <type>jar</type>
+                  <overWrite>true</overWrite>
                   <includes>META-INF/openapi/openapi.yaml</includes>
                   <outputDirectory>${project.basedir}/src/main/openapi</outputDirectory>
                   <fileMappers>
                     <org.codehaus.plexus.components.io.filemappers.FlattenFileMapper />
+                  </fileMappers>
+                </artifactItem>
+                <artifactItem>
+                  <groupId>com.streamx.platform</groupId>
+                  <artifactId>streamx-platform-aggregated-openapi</artifactId>
+                  <version>${domains-openapi.version}</version>
+                  <type>jar</type>
+                  <overWrite>true</overWrite>
+                  <includes>META-INF/openapi/openapi.yaml</includes>
+                  <outputDirectory>${project.basedir}/src/main/openapi</outputDirectory>
+                  <fileMappers>
+                    <fileMapper implementation="org.codehaus.plexus.components.io.filemappers.MergeFileMapper">
+                      <targetName>domains.yaml</targetName>
+                    </fileMapper>
                   </fileMappers>
                 </artifactItem>
               </artifactItems>

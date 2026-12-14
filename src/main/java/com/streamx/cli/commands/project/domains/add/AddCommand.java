@@ -5,7 +5,6 @@ import static com.streamx.cli.i18n.MessageProvider.msg;
 import com.streamx.cli.commands.project.domains.DomainsSupport;
 import com.streamx.cli.commands.project.repo.ProjectScopedOptions;
 import com.streamx.cli.framework.AbstractCommand;
-import com.streamx.cli.framework.CliException;
 import com.streamx.cli.framework.CommandResult;
 import com.streamx.cli.framework.DetailsView;
 import com.streamx.cli.platform.PlatformClients;
@@ -13,13 +12,12 @@ import com.streamx.cli.platform.PlatformContext;
 import com.streamx.cli.platform.ProjectDomainView;
 import com.streamx.cli.platform.ProjectDomainsApi;
 import java.util.List;
-import java.util.Map;
 import java.util.stream.Collectors;
 import picocli.CommandLine;
 
 @CommandLine.Command(
     name = "add",
-    header = "Add a custom domain to a project"
+    header = "Stage a custom domain for a project"
 )
 public class AddCommand extends AbstractCommand<List<ProjectDomainView>> {
 
@@ -63,30 +61,9 @@ public class AddCommand extends AbstractCommand<List<ProjectDomainView>> {
     String domain = DomainsSupport.normalizeDomain(domainName);
     try (PlatformClients client = PlatformClients.fromConfig()) {
       ProjectDomainsApi api = new ProjectDomainsApi(client);
-      Map<String, String> desired =
-          DomainsSupport.domainNamesById(api.list(context.org(), context.project()));
-      if (desired.containsValue(domain)) {
-        System.err.println(msg.domainAlreadyAdded(domain, context.project()));
-        return new CommandResult<>(List.of());
-      }
-      if (desired.containsKey(id)) {
-        throw new CliException(msg.domainIdTaken(id, desired.get(id)));
-      }
-      desired.put(id, domain);
-
-      List<ProjectDomainView> updated = api.update(context.org(), context.project(), desired);
+      ProjectDomainView added = api.add(context.org(), context.project(), id, domain);
       System.err.println(msg.domainAdded(domain, context.project()));
-      CommandResult<List<ProjectDomainView>> result = new CommandResult<>(updated.stream()
-          .filter(updatedDomain -> domain.equals(updatedDomain.domain()))
-          .toList());
-
-      // The records are printed either way: they are needed once the change applies.
-      if (DomainsSupport.waitForDomainsToApply(api, context.org(), context.project(), desired)) {
-        System.err.println(msg.domainAddNextStep(domain));
-      } else {
-        result.setError(new CliException(msg.domainsChangeNotApplied(context.project())));
-      }
-      return result;
+      return new CommandResult<>(List.of(added));
     }
   }
 }

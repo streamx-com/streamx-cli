@@ -12,15 +12,11 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
-import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-/**
- * Stand-in for the Domains resource of one project. A PUT answers with the new list at once but
- * applies it only after {@link #applyAfterReads} GETs, like a project with a repository.
- */
+/** Project domains with independent staged and published configurations. */
 public class StubDomainsServer implements AutoCloseable {
 
   private static final ObjectMapper MAPPER = new ObjectMapper();
@@ -32,12 +28,11 @@ public class StubDomainsServer implements AutoCloseable {
   private final Deque<String> queuedChecks = new ArrayDeque<>();
   private final Map<String, String> applied = new LinkedHashMap<>();
 
-  private Map<String, String> saved;
-  private int readsUntilApplied;
-  private int applyAfterReads;
+  private final Map<String, String> staged = new LinkedHashMap<>();
   private int forcedStatus;
   private int forcedPutStatus;
   private String forcedBody = "";
+  private boolean setupAllowed = true;
 
   public StubDomainsServer() throws IOException {
     this.server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
@@ -60,8 +55,10 @@ public class StubDomainsServer implements AutoCloseable {
   /** Domains the project has applied, as built by {@link #domain}. */
   public synchronized void applied(String... domains) {
     applied.clear();
+    staged.clear();
     for (String domain : domains) {
       applied.put(field(domain, "domain"), domain);
+      staged.put(field(domain, "id"), field(domain, "domain"));
     }
   }
 
@@ -75,9 +72,8 @@ public class StubDomainsServer implements AutoCloseable {
     queuedChecks.addAll(List.of(checks));
   }
 
-  /** Saved lists apply after this many GETs; a negative number means never. */
-  public synchronized void applyAfterReads(int reads) {
-    this.applyAfterReads = reads;
+  public synchronized void denyDomainSetup() {
+    setupAllowed = false;
   }
 
   public synchronized void failWith(int status, String body) {
@@ -126,6 +122,11 @@ public class StubDomainsServer implements AutoCloseable {
     String method = exchange.getRequestMethod();
     String path = exchange.getRequestURI().getPath();
     String body = new String(readBody(exchange), StandardCharsets.UTF_8);
+    boolean setupEndpoint = path.endsWith("/dns-records") || path.endsWith("/status");
+    if ("true".equalsIgnoreCase(exchange.getRequestHeaders().getFirst("X-Permission-Check"))) {
+      respond(exchange, setupEndpoint && !setupAllowed ? 404 : 204, "");
+      return;
+    }
     requests.add(method + " " + path);
     requestBodies.add(body);
 
@@ -133,43 +134,69 @@ public class StubDomainsServer implements AutoCloseable {
       respond(exchange, forcedStatus, forcedBody);
     } else if (forcedPutStatus != 0 && "PUT".equals(method)) {
       respond(exchange, forcedPutStatus, forcedBody);
+    } else if (setupEndpoint && !setupAllowed) {
+      respond(exchange, 404, "");
+    } else if (path.endsWith("/dns-records")) {
+      String host = path.replaceAll(".*/domains/", "").replace("/dns-records", "");
+      String domain = applied.get(host);
+      if (domain == null) {
+        respond(exchange, 404, "");
+      } else {
+        ObjectNode entry = (ObjectNode) MAPPER.readTree(domain);
+        respond(exchange, 200, entry.retain("id", "domain", "dnsRecords").toString());
+      }
     } else if (path.endsWith("/status")) {
       String answer = queuedChecks.size() > 1 ? queuedChecks.poll() : queuedChecks.peek();
       respond(exchange, 200, answer == null ? "" : answer);
     } else if ("POST".equals(method) && path.endsWith("/verify")) {
       String host = path.replaceAll(".*/domains/", "").replace("/verify", "");
       respond(exchange, 200, domain(host, "PENDING", null, null));
-    } else if ("PUT".equals(method)) {
-      // The body holds hostnames by ID; each saved domain keeps the ID it was sent with.
-      Map<String, String> next = new LinkedHashMap<>();
-      Iterator<Map.Entry<String, JsonNode>> entries =
-          MAPPER.readTree(body).path("domains").fields();
-      while (entries.hasNext()) {
-        Map.Entry<String, JsonNode> entry = entries.next();
-        String host = entry.getValue().asText();
-        next.put(host, withId(applied.getOrDefault(host, domain(host, "PENDING", null, null)),
+    } else if (path.endsWith("/config/changes/apply")) {
+      Map<String, String> published = new LinkedHashMap<>();
+      for (Map.Entry<String, String> entry : staged.entrySet()) {
+        String host = entry.getValue();
+        published.put(host, withId(applied.getOrDefault(host, domain(host, "PENDING", null, null)),
             entry.getKey()));
       }
-      saved = next;
-      readsUntilApplied = applyAfterReads;
-      if (readsUntilApplied == 0) {
-        apply();
+      applied.clear();
+      applied.putAll(published);
+      respond(exchange, 200, "{}");
+    } else if (path.endsWith("/config/changes")) {
+      Map<String, String> published = new LinkedHashMap<>();
+      applied.values().forEach(value -> published.put(field(value, "id"), field(value, "domain")));
+      if ("DELETE".equals(method)) {
+        staged.clear();
+        staged.putAll(published);
+        respond(exchange, 204, "");
+      } else {
+        Map<String, Object> diff = Map.of("present", !published.equals(staged),
+            "staged", Map.of("domains", staged), "differences", List.of());
+        respond(exchange, 200, MAPPER.writeValueAsString(diff));
       }
-      respond(exchange, 200, list(next.values().toArray(String[]::new)));
+    } else if (path.endsWith("/config/changes/filter")) {
+      respond(exchange, 200,
+          MAPPER.writeValueAsString(Map.of("staged", Map.of("domains", staged))));
+    } else if ("PUT".equals(method)) {
+      String id = path.substring(path.lastIndexOf('/') + 1);
+      String host = field(body, "domain");
+      if (staged.containsKey(id) && !host.equals(staged.get(id))) {
+        respond(exchange, 400, "{\"errorMessage\":\"Domain ID is already in use\"}");
+        return;
+      }
+      staged.put(id, host);
+      respond(exchange, 200, withId(domain(host, "PENDING", null, null), id));
+    } else if ("DELETE".equals(method)) {
+      staged.remove(path.substring(path.lastIndexOf('/') + 1));
+      respond(exchange, 204, "");
     } else {
-      if (saved != null && readsUntilApplied > 0 && --readsUntilApplied == 0) {
-        apply();
-      }
       String answer = queuedLists.isEmpty()
           ? list(applied.values().toArray(String[]::new)) : queuedLists.poll();
-      respond(exchange, 200, answer);
+      JsonNode domainList = MAPPER.readTree(answer);
+      for (JsonNode entry : domainList.path("domains")) {
+        ((ObjectNode) entry).remove("dnsRecords");
+      }
+      respond(exchange, 200, MAPPER.writeValueAsString(domainList));
     }
-  }
-
-  private void apply() {
-    applied.clear();
-    applied.putAll(saved);
-    saved = null;
   }
 
   private static String withId(String json, String id) throws IOException {

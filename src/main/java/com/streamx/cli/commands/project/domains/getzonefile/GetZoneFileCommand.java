@@ -5,6 +5,7 @@ import com.streamx.cli.commands.project.repo.ProjectScopedOptions;
 import com.streamx.cli.framework.AbstractCommand;
 import com.streamx.cli.framework.CommandResult;
 import com.streamx.cli.framework.CommonOptions;
+import com.streamx.cli.platform.DnsRecordView;
 import com.streamx.cli.platform.DomainCompletionCandidates;
 import com.streamx.cli.platform.PlatformClients;
 import com.streamx.cli.platform.PlatformContext;
@@ -55,16 +56,17 @@ public class GetZoneFileCommand extends AbstractCommand<String> {
         PlatformContext.orgAndProject(scope.orgId, scope.projectId);
 
     try (PlatformClients client = PlatformClients.fromConfig()) {
-      List<ProjectDomainView> domains =
-          new ProjectDomainsApi(client).list(context.org(), context.project());
-
+      ProjectDomainsApi api = new ProjectDomainsApi(client);
+      List<ProjectDomainView> domains = api.list(context.org(), context.project());
       if (idOrDomain != null) {
         domains = List.of(DomainsSupport.requireDomain(domains,
             DomainsSupport.normalizeDomain(idOrDomain), context.project()));
       }
 
       return new CommandResult<>(DomainsSupport.formatDnsZoneFile(domains.stream()
-          .flatMap(domain -> domain.dnsRecords().stream())
+          .map(domain -> api.dnsRecords(context.org(), context.project(), domain.domain()))
+          .flatMap(domain -> domain.getDnsRecords().stream())
+          .map(DnsRecordView::from)
           .toList()));
     }
   }

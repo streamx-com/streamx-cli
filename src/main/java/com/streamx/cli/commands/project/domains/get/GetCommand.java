@@ -17,16 +17,16 @@ import com.streamx.cli.platform.PlatformClients;
 import com.streamx.cli.platform.PlatformContext;
 import com.streamx.cli.platform.ProjectDomainView;
 import com.streamx.cli.platform.ProjectDomainsApi;
-import com.streamx.cli.platform.generated.model.DomainStatus.DnsChecksEnum;
-import com.streamx.cli.platform.generated.model.DomainStatusRecordsInner.StatusEnum;
+import com.streamx.cli.platform.domains.generated.model.DomainStatus.DnsChecksEnum;
+import com.streamx.cli.platform.domains.generated.model.DomainStatusRecordsInner.StatusEnum;
 import java.time.Duration;
 import picocli.CommandLine;
 
 @CommandLine.Command(
     name = "get",
-    header = "Show domain setup details and check results",
+    header = "Show a domain's verification status",
     description = {
-        "Show the required DNS records and check DNS records and TLS certificate readiness. "
+        "Editors and owners can also see required DNS records and TLS certificate readiness. "
             + "Incomplete setup succeeds unless --fail-on-incomplete-setup is set. "
             + "Use --watch to keep checking until setup is complete."
     },
@@ -78,7 +78,8 @@ public class GetCommand extends AbstractCommand<DomainStatusView> {
         .row("Domain ID", status.id())
         .row("Domain name", status.domain())
         .row("DNS checks", DomainsSupport.describeDnsChecks(status.dnsChecks()))
-        .row("TLS certificate", DomainsSupport.describeTlsCertificate(status.tlsCertificate()))
+        .row("TLS certificate", status.tlsCertificate() == null ? null
+            : DomainsSupport.describeTlsCertificate(status.tlsCertificate()))
         .row("Last checked", status.checkedAt())
         .render();
     TextList records = new TextList();
@@ -109,6 +110,12 @@ public class GetCommand extends AbstractCommand<DomainStatusView> {
           api.list(context.org(), context.project()),
           DomainsSupport.normalizeDomain(idOrDomain), context.project());
       String domain = configured.domain();
+      if (!api.canReadSetup(context.org(), context.project(), domain)) {
+        if (watch || failOnIncompleteSetup) {
+          throw new CliException(msg.domainSetupRequiresEditor());
+        }
+        return new CommandResult<>(DomainStatusView.fromSavedStatus(configured));
+      }
       Duration pause = DomainsSupport.resolvePollInterval(interval);
 
       while (true) {

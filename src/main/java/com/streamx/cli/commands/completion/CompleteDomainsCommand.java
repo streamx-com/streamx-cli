@@ -22,14 +22,23 @@ public class CompleteDomainsCommand extends AbstractCommand<List<String>> {
   @CommandLine.Parameters(index = "1", arity = "0..1", description = "Project ID")
   public String projectId;
 
+  @CommandLine.Option(names = "--staged", hidden = true)
+  boolean staged;
+
   @Override
   public CommandResult<List<String>> runCommand() {
     try {
       PlatformContext.OrgProject context = PlatformContext.orgAndProject(orgId,
           projectId == null || projectId.isBlank() ? null : projectId);
       try (PlatformClients client = PlatformClients.completion()) {
-        return new CommandResult<>(new ProjectDomainsApi(client)
-            .list(context.org(), context.project()).stream()
+        ProjectDomainsApi api = new ProjectDomainsApi(client);
+        if (staged) {
+          return new CommandResult<>(api.staged(context.org(), context.project())
+              .entrySet().stream()
+              .flatMap(entry -> Stream.of(entry.getKey(), entry.getValue()))
+              .filter(value -> value != null && !value.isBlank()).distinct().sorted().toList());
+        }
+        return new CommandResult<>(api.list(context.org(), context.project()).stream()
             .flatMap(domain -> Stream.of(domain.id(), domain.domain()))
             .filter(value -> value != null && !value.isBlank())
             .distinct()

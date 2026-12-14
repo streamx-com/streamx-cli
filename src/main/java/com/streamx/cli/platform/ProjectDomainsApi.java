@@ -3,10 +3,14 @@ package com.streamx.cli.platform;
 import static com.streamx.cli.i18n.MessageProvider.msg;
 
 import com.streamx.cli.framework.CliException;
-import com.streamx.cli.platform.generated.api.DomainsApi;
-import com.streamx.cli.platform.generated.model.DomainStatus;
-import com.streamx.cli.platform.generated.model.DomainsRequest;
-import com.streamx.cli.platform.generated.model.ProjectDomains;
+import com.streamx.cli.platform.domains.generated.api.DomainsApi;
+import com.streamx.cli.platform.domains.generated.api.ProjectConfigChangesResourceApi;
+import com.streamx.cli.platform.domains.generated.model.CloudConfigDiffPathRequest;
+import com.streamx.cli.platform.domains.generated.model.CloudConfigDiffResponse;
+import com.streamx.cli.platform.domains.generated.model.DomainRequest;
+import com.streamx.cli.platform.domains.generated.model.DomainStatus;
+import com.streamx.cli.platform.domains.generated.model.ProjectDomainDnsRecords;
+import com.streamx.cli.platform.domains.generated.model.ProjectDomains;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -17,6 +21,7 @@ import java.util.regex.Pattern;
 public class ProjectDomainsApi {
 
   private static final int BAD_REQUEST = 400;
+  private static final int FORBIDDEN = 403;
   private static final int NOT_IMPLEMENTED = 501;
   // Field errors name the entry of the request body by its ID, alone or inside a longer path,
   // such as updateProjectDomains.domainsRequest.domains[shop].<map value>.
@@ -35,30 +40,79 @@ public class ProjectDomainsApi {
         () -> api.getProjectDomains(orgId, projectId, null, null), ProjectDomains.class)));
   }
 
-  /**
-   * Replaces the project's domains, hostnames by ID; the answer lists them all, with their DNS
-   * records.
-   */
-  public List<ProjectDomainView> update(String orgId, String projectId,
-      Map<String, String> domains) {
+  public ProjectDomainDnsRecords dnsRecords(String orgId, String projectId, String domain) {
     try {
-      return views(call(projectId, () -> clients.call(
-          () -> api.updateProjectDomains(
-              orgId, projectId, new DomainsRequest().domains(domains), null, null),
-          ProjectDomains.class)));
+      return clients.call(
+          () -> api.getProjectDomainDnsRecords(domain, orgId, projectId, null, null),
+          ProjectDomainDnsRecords.class);
+    } catch (PlatformClients.NotFoundException e) {
+      // A domain may have been removed since listing it. Denied access also returns 404.
+      if (!canReadSetup(orgId, projectId, domain)) {
+        throw new CliException(msg.domainSetupRequiresEditor(), e);
+      }
+      throw new CliException(msg.domainNotConfigured(domain, projectId), e);
     } catch (PlatformClients.RequestFailedException e) {
-      if (e.status() == BAD_REQUEST && !e.violations().isEmpty()) {
-        throw new CliException(msg.domainsRejected(rejected(e.violations(), domains)), e);
+      if (e.status() == FORBIDDEN) {
+        throw new CliException(msg.domainSetupRequiresEditor(), e);
+      }
+      if (e.status() == NOT_IMPLEMENTED) {
+        throw new CliException(msg.domainsNotSupported(), e);
       }
       throw e;
     }
   }
 
-  public void requestDnsCheck(String orgId, String projectId, String domain) {
+  public Map<String, String> staged(String orgId, String projectId) {
+    ProjectConfigChangesResourceApi changes = clients.api(ProjectConfigChangesResourceApi.class);
+    CloudConfigDiffPathRequest filter = new CloudConfigDiffPathRequest().path("/domains");
+    CloudConfigDiffResponse diff = call(projectId, () -> clients.call(
+        () -> changes.filterProjectConfigChanges(orgId, projectId, filter, null, null),
+        CloudConfigDiffResponse.class));
+    Map<String, String> domains = diff.getStaged().getDomains();
+    return domains == null ? Map.of() : domains;
+  }
+
+  public void remove(String orgId, String projectId, String id) {
+    clients.call(() -> api.removeProjectDomain(id, orgId, projectId, null, null));
+  }
+
+  public ProjectDomainView add(String orgId, String projectId, String id, String domain) {
+    DomainRequest body = new DomainRequest().domain(domain);
+    try {
+      return ProjectDomainView.fromAdded(call(projectId, () -> clients.call(
+          () -> api.addProjectDomain(id, orgId, projectId, body, null, null),
+          ProjectDomainDnsRecords.class)));
+    } catch (PlatformClients.RequestFailedException e) {
+      if (e.status() == BAD_REQUEST && !e.violations().isEmpty()) {
+        throw new CliException(msg.domainsRejected(
+            rejected(e.violations(), Map.of(id, domain))), e);
+      }
+      throw e;
+    }
+  }
+
+  public void checkDomainDns(String orgId, String projectId, String domain) {
     call(projectId, () -> {
-      clients.call(() -> api.recheckDomainDns(domain, orgId, projectId, null, null));
+      clients.call(() -> api.checkDomainDns(domain, orgId, projectId, null, null));
       return null;
     });
+  }
+
+  public boolean canReadSetup(String orgId, String projectId, String domain) {
+    try {
+      clients.call(() -> api.getProjectDomainStatus(domain, orgId, projectId, true, null));
+      return true;
+    } catch (PlatformClients.NotFoundException e) {
+      return false;
+    } catch (PlatformClients.RequestFailedException e) {
+      if (e.status() == FORBIDDEN) {
+        return false;
+      }
+      if (e.status() == NOT_IMPLEMENTED) {
+        throw new CliException(msg.domainsNotSupported(), e);
+      }
+      throw e;
+    }
   }
 
   /**

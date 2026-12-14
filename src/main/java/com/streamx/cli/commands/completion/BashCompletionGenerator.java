@@ -6,6 +6,7 @@ import com.streamx.cli.commands.settings.eventtemplates.NonDefaultTemplateIdComp
 import com.streamx.cli.commands.settings.eventtemplates.RegisteredTemplateIdCompletionCandidates;
 import com.streamx.cli.commands.settings.eventtemplates.TemplateIdCompletionCandidates;
 import com.streamx.cli.platform.DomainCompletionCandidates;
+import com.streamx.cli.platform.StagedDomainCompletionCandidates;
 import java.util.HashMap;
 import java.util.Map;
 import picocli.AutoComplete;
@@ -66,6 +67,10 @@ public final class BashCompletionGenerator {
   }
 
   private static String mapCandidatesToCommand(Iterable<String> candidates) {
+    if (candidates instanceof StagedDomainCompletionCandidates) {
+      return "__complete-domains --staged " + CompletionScope.value("--org") + " "
+          + CompletionScope.value("--project");
+    }
     if (candidates instanceof DomainCompletionCandidates) {
       return "__complete-domains " + CompletionScope.value("--org") + " "
           + CompletionScope.value("--project");

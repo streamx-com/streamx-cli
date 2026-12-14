@@ -25,7 +25,9 @@ class ZshCompletionIT extends CliBaseIT {
       CompletionResult result = complete("streamx project domains " + command
           + " --org so-alpha --project project-one sh");
       assertThat(result.matches()).containsExactlyInAnyOrder("shop", "shop.example.com");
-      assertThat(result.calls()).containsExactly("<__complete-domains><so-alpha><project-one>");
+      String mode = command.equals("remove") ? "<--staged>" : "";
+      assertThat(result.calls()).containsExactly("<__complete-domains>" + mode
+          + "<so-alpha><project-one>");
     }
   }
 

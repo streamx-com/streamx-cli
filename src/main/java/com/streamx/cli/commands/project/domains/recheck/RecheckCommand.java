@@ -83,7 +83,7 @@ public class RecheckCommand extends AbstractCommand<ProjectDomainView> {
         System.err.println(msg.domainDnsChecksAlreadyPassed(domain));
         return new CommandResult<>(before);
       }
-      api.requestDnsCheck(context.org(), context.project(), domain);
+      api.checkDomainDns(context.org(), context.project(), domain);
       System.err.println(msg.domainDnsCheckRequested(domain));
       if (!wait) {
         System.err.println(msg.domainDnsCheckNextStep(domain));

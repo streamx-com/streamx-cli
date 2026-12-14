@@ -1,8 +1,9 @@
 package com.streamx.cli.platform;
 
-import com.streamx.cli.platform.generated.model.DomainStatus;
-import com.streamx.cli.platform.generated.model.DomainStatus.DnsChecksEnum;
-import com.streamx.cli.platform.generated.model.DomainStatus.TlsCertificateEnum;
+import com.fasterxml.jackson.annotation.JsonInclude;
+import com.streamx.cli.platform.domains.generated.model.DomainStatus;
+import com.streamx.cli.platform.domains.generated.model.DomainStatus.DnsChecksEnum;
+import com.streamx.cli.platform.domains.generated.model.DomainStatus.TlsCertificateEnum;
 import io.quarkus.runtime.annotations.RegisterForReflection;
 import java.util.List;
 
@@ -12,7 +13,7 @@ public record DomainStatusView(
     String domain,
     String checkedAt,
     DnsChecksEnum dnsChecks,
-    TlsCertificateEnum tlsCertificate,
+    @JsonInclude(JsonInclude.Include.NON_NULL) TlsCertificateEnum tlsCertificate,
     List<DnsRecordCheckView> records
 ) {
 
@@ -25,6 +26,16 @@ public record DomainStatusView(
         status.getTlsCertificate(),
         status.getRecords() == null ? List.of()
             : status.getRecords().stream().map(DnsRecordCheckView::from).toList());
+  }
+
+  public static DomainStatusView fromSavedStatus(ProjectDomainView domain) {
+    DnsChecksEnum dnsChecks = domain.state() == null ? null : switch (domain.state()) {
+      case PENDING -> DnsChecksEnum.PENDING;
+      case VERIFIED -> DnsChecksEnum.PASSED;
+      case FAILED -> DnsChecksEnum.FAILED;
+    };
+    return new DomainStatusView(domain.id(), domain.domain(), domain.lastCheckedAt(), dnsChecks,
+        null, List.of());
   }
 
   public boolean isSetupComplete() {

@@ -27,7 +27,11 @@ class ProjectDomainsCommandIT extends CliBaseIT {
   private static final String DOMAINS_PATH =
       "/api/v1/organizations/" + ORG + "/projects/" + PROJECT + "/domains";
   private static final String GET = "GET " + DOMAINS_PATH;
+  private static final String SHOP_RECORDS = GET + "/shop.example.com/dns-records";
   private static final String PUT = "PUT " + DOMAINS_PATH;
+  private static final String DIFF =
+      "POST " + DOMAINS_PATH.replace("/domains", "/config/changes/filter");
+  private static final String DELETE = "DELETE " + DOMAINS_PATH;
   private static final String CHECKED_AT = "2026-10-29T09:00:00Z";
   private static final String EDGE_HOSTNAME = PROJECT + ".edge-1.example.net";
 
@@ -161,13 +165,13 @@ class ProjectDomainsCommandIT extends CliBaseIT {
   }
 
   @Test
-  void shouldKeepRawValuesInJson() throws Exception {
+  void shouldKeepSavedVerificationValuesWithoutDnsRecordsInJson() throws Exception {
     ProcessResult result = domains("list", "-o", "json");
 
     result.assertSuccess();
     assertThat(result.stdout())
         .contains("\"failureReason\" : \"OWNERSHIP_RECORD_NOT_MATCHED\"")
-        .contains("\"name\" : \"_acme-challenge.shop.example.com\"");
+        .doesNotContain("dnsRecords", "_acme-challenge.shop.example.com");
   }
 
   @Test
@@ -185,18 +189,16 @@ class ProjectDomainsCommandIT extends CliBaseIT {
     ProcessResult result = domains("add", "blog", " Blog.Example.com ");
 
     result.assertSuccess();
-    assertThat(platform.getRequests()).containsExactly(GET, PUT, GET);
-    assertThat(platform.getRequestBodies().get(1)).isEqualTo("{\"domains\":{"
-        + "\"shop\":\"shop.example.com\",\"www\":\"www.example.com\","
-        + "\"blog\":\"blog.example.com\"}}");
+    assertThat(platform.getRequests()).containsExactly(PUT + "/blog");
+    assertThat(platform.getRequestBodies().getFirst())
+        .isEqualTo("{\"domain\":\"blog.example.com\"}");
     assertThat(result.stdout())
         .containsPattern("Domain ID\\s+= blog")
         .containsPattern("Domain name\\s+= blog\\.example\\.com")
         .contains("_streamx-verification.blog.example.com", "_acme-challenge.blog.example.com")
         .doesNotContain("shop.example.com");
     assertThat(result.stderr())
-        .contains(msg.domainAdded("blog.example.com", PROJECT))
-        .contains(msg.domainAddNextStep("blog.example.com"));
+        .contains(msg.domainAdded("blog.example.com", PROJECT));
   }
 
   @Test
@@ -204,7 +206,7 @@ class ProjectDomainsCommandIT extends CliBaseIT {
     ProcessResult result = domains("add", "news", "blog.example.com");
 
     result.assertSuccess();
-    assertThat(platform.getRequestBodies().get(1)).contains("\"news\":\"blog.example.com\"");
+    assertThat(platform.getRequests()).containsExactly(PUT + "/news");
     assertThat(result.stderr()).contains(msg.domainAdded("blog.example.com", PROJECT));
   }
 
@@ -240,17 +242,17 @@ class ProjectDomainsCommandIT extends CliBaseIT {
     ProcessResult result = domains("add", "shop", "blog.example.com");
 
     result.assertExitCode(1);
-    assertThat(result.stderr()).contains(msg.domainIdTaken("shop", "shop.example.com"));
-    assertThat(platform.getRequests()).containsExactly(GET);
+    assertThat(result.stderr()).contains("Domain ID is already in use");
+    assertThat(platform.getRequests()).containsExactly(PUT + "/shop");
   }
 
   @Test
-  void shouldNotWriteWhenDomainIsPresent() throws Exception {
+  void shouldAcceptRepeatedAddition() throws Exception {
     ProcessResult result = domains("add", "shop", "shop.example.com");
 
     result.assertSuccess();
-    assertThat(platform.getRequests()).containsExactly(GET);
-    assertThat(result.stdout()).isBlank();
+    assertThat(platform.getRequests()).containsExactly(PUT + "/shop");
+    assertThat(result.stdout()).contains("shop.example.com");
   }
 
   @Test
@@ -268,25 +270,33 @@ class ProjectDomainsCommandIT extends CliBaseIT {
   }
 
   @Test
-  void shouldWaitUntilTheChangeApplies() throws Exception {
-    platform.applyAfterReads(3);
-
-    ProcessResult result = domains("add", "blog", "blog.example.com");
-
-    result.assertSuccess();
-    assertThat(platform.getRequests()).containsExactly(GET, PUT, GET, GET, GET);
-    assertThat(result.stderr()).contains(msg.domainAddNextStep("blog.example.com"));
+  void canCompleteAndUndoAnAdditionBeforePublication() throws Exception {
+    domains("add", "blog", "blog.example.com").assertSuccess();
+    ProcessResult completion = exec("__complete-domains", "--staged", ORG, PROJECT);
+    completion.assertSuccess();
+    assertThat(completion.stdout()).contains("blog.example.com");
+    domains("remove", "blog.example.com").assertSuccess();
+    assertThat(platform.getRequests()).containsExactly(PUT + "/blog", DIFF, DIFF, GET,
+        DELETE + "/blog");
   }
 
   @Test
-  void shouldStillPrintRecordsWhenTheChangeNeverApplies() throws Exception {
-    platform.applyAfterReads(-1);
+  void reviewDiscardAndApplyUseProjectWideStaging() throws Exception {
+    domains("add", "news", "news.example.com").assertSuccess();
+    ProcessResult review = exec("project", "staged-changes", "--org", ORG, "--project", PROJECT,
+        "-o", "json");
+    review.assertSuccess();
+    assertThat(review.stdout()).contains("news.example.com");
+    assertThat(domains("list").stdout()).doesNotContain("news.example.com");
 
-    ProcessResult result = domains("add", "blog", "blog.example.com");
-
-    result.assertExitCode(1);
-    assertThat(result.stdout()).contains("_acme-challenge.blog.example.com");
-    assertThat(result.stderr()).contains(msg.domainsChangeNotApplied(PROJECT));
+    exec("project", "staged-changes", "--org", ORG, "--project", PROJECT, "--discard")
+        .assertSuccess();
+    assertThat(exec("__complete-domains", "--staged", ORG, PROJECT).stdout())
+        .doesNotContain("news.example.com");
+    domains("add", "news", "news.example.com").assertSuccess();
+    exec("project", "staged-changes", "--org", ORG, "--project", PROJECT, "--apply")
+        .assertSuccess();
+    assertThat(domains("list").stdout()).contains("news.example.com");
   }
 
   @Test
@@ -294,12 +304,8 @@ class ProjectDomainsCommandIT extends CliBaseIT {
     ProcessResult result = domains("remove", "shop.example.com");
 
     result.assertSuccess();
-    assertThat(platform.getRequestBodies().get(1))
-        .isEqualTo("{\"domains\":{\"www\":\"www.example.com\"}}");
-    assertThat(result.stderr())
-        .contains(msg.domainRemoved("shop.example.com", PROJECT))
-        .contains(msg.domainRemoveDnsCleanup("streamx-domain-verification=b3Jn",
-            "_streamx-verification.shop.example.com", "_acme-challenge.shop.example.com"));
+    assertThat(platform.getRequests()).containsExactly(DIFF, GET, DELETE + "/shop");
+    assertThat(result.stderr()).contains(msg.domainRemoved("shop.example.com", PROJECT));
   }
 
   @Test
@@ -307,7 +313,7 @@ class ProjectDomainsCommandIT extends CliBaseIT {
     ProcessResult result = domainsWithStdin("www.example.com\n", "remove", "www.example.com");
 
     result.assertSuccess();
-    assertThat(platform.getRequests()).contains(PUT);
+    assertThat(platform.getRequests()).contains(DELETE + "/www");
     assertThat(result.stderr()).contains(msg.domainRemoveWarning("www.example.com"));
   }
 
@@ -317,7 +323,7 @@ class ProjectDomainsCommandIT extends CliBaseIT {
 
     result.assertExitCode(1);
     assertThat(result.stderr()).contains(msg.deleteConfirmMismatch("www.example.com"));
-    assertThat(platform.getRequests()).containsExactly(GET);
+    assertThat(platform.getRequests()).containsExactly(DIFF, GET);
   }
 
   @Test
@@ -326,7 +332,7 @@ class ProjectDomainsCommandIT extends CliBaseIT {
 
     result.assertExitCode(1);
     assertThat(result.stderr()).contains(msg.deleteConfirmRequired());
-    assertThat(platform.getRequests()).containsExactly(GET);
+    assertThat(platform.getRequests()).containsExactly(DIFF, GET);
   }
 
   @Test
@@ -334,7 +340,7 @@ class ProjectDomainsCommandIT extends CliBaseIT {
     ProcessResult result = domains("remove", "www.example.com", "--force");
 
     result.assertSuccess();
-    assertThat(platform.getRequests()).contains(PUT);
+    assertThat(platform.getRequests()).contains(DELETE + "/www");
   }
 
   @Test
@@ -342,8 +348,7 @@ class ProjectDomainsCommandIT extends CliBaseIT {
     ProcessResult result = domains("remove", "shop");
 
     result.assertSuccess();
-    assertThat(platform.getRequestBodies().get(1))
-        .isEqualTo("{\"domains\":{\"www\":\"www.example.com\"}}");
+    assertThat(platform.getRequests()).containsExactly(DIFF, GET, DELETE + "/shop");
     assertThat(result.stderr()).contains(msg.domainRemoved("shop.example.com", PROJECT));
   }
 
@@ -353,7 +358,7 @@ class ProjectDomainsCommandIT extends CliBaseIT {
 
     result.assertSuccess();
     assertThat(result.stderr()).contains(msg.domainNotConfigured("blog.example.com", PROJECT));
-    assertThat(platform.getRequests()).containsExactly(GET);
+    assertThat(platform.getRequests()).containsExactly(DIFF);
   }
 
   @Test
@@ -364,7 +369,7 @@ class ProjectDomainsCommandIT extends CliBaseIT {
     assertThat(result.stdout().strip()).isEqualTo(
         "_streamx-verification.shop.example.com. IN TXT \"streamx-domain-verification=b3Jn\"\n"
             + "_acme-challenge.shop.example.com. IN CNAME 0a1b2c3d.acme.example.net.");
-    assertThat(platform.getRequests()).containsExactly(GET);
+    assertThat(platform.getRequests()).containsExactly(GET, SHOP_RECORDS);
   }
 
   @Test
@@ -373,7 +378,7 @@ class ProjectDomainsCommandIT extends CliBaseIT {
 
     result.assertSuccess();
     assertThat(result.stdout()).contains("_streamx-verification.shop.example.com. IN TXT");
-    assertThat(platform.getRequests()).containsExactly(GET);
+    assertThat(platform.getRequests()).containsExactly(GET, SHOP_RECORDS);
     assertThat(result.stderr()).isEmpty();
   }
 
@@ -387,8 +392,21 @@ class ProjectDomainsCommandIT extends CliBaseIT {
         "_acme-challenge.shop.example.com. IN CNAME",
         "_streamx-verification.www.example.com. IN TXT",
         "_acme-challenge.www.example.com. IN CNAME");
-    assertThat(platform.getRequests()).containsExactly(GET);
+    assertThat(platform.getRequests()).containsExactly(GET, SHOP_RECORDS,
+        GET + "/www.example.com/dns-records");
     assertThat(result.stderr()).isEmpty();
+  }
+
+  @Test
+  void shouldNotPrintPartialZoneIfDomainDisappearsDuringExport() throws Exception {
+    platform.applied(SHOP_PENDING);
+    platform.queueLists(list(SHOP_PENDING, WWW_VERIFIED));
+
+    ProcessResult result = domains("get-zone-file");
+
+    result.assertExitCode(1);
+    assertThat(result.stdout()).isEmpty();
+    assertThat(result.stderr()).contains(msg.domainNotConfigured("www.example.com", PROJECT));
   }
 
   @Test
@@ -408,6 +426,40 @@ class ProjectDomainsCommandIT extends CliBaseIT {
     result.assertSuccess();
     assertThat(result.stdout()).isEmpty();
     assertThat(result.stderr()).isEmpty();
+  }
+
+  @Test
+  void viewerCannotExportDnsRecords() throws Exception {
+    platform.denyDomainSetup();
+
+    ProcessResult result = domains("get-zone-file");
+
+    result.assertExitCode(1);
+    assertThat(result.stderr()).contains(msg.domainSetupRequiresEditor());
+    assertThat(result.stdout()).isEmpty();
+  }
+
+  @Test
+  void viewerCanGetSavedDomainStatus() throws Exception {
+    platform.denyDomainSetup();
+
+    ProcessResult result = domains("get", "shop", "-o", "json");
+
+    result.assertSuccess();
+    assertThat(result.stdout()).contains("shop.example.com", "PENDING")
+        .doesNotContain("tlsCertificate", "streamx-domain-verification", "_acme-challenge");
+    assertThat(platform.getRequests()).containsExactly(GET);
+  }
+
+  @Test
+  void viewerCannotWatchDomainSetup() throws Exception {
+    platform.denyDomainSetup();
+
+    ProcessResult result = domains("get", "shop", "--watch");
+
+    result.assertExitCode(1);
+    assertThat(result.stderr()).contains(msg.domainSetupRequiresEditor());
+    assertThat(platform.getRequests()).containsExactly(GET);
   }
 
   @Test
