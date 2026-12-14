@@ -979,6 +979,9 @@ public interface MessageProvider {
   @Message(id = 484, value = "Could not check the TLS certificate for '%s'. Try again shortly.")
   String domainTlsCertificateCheckFailed(String domain);
 
+  @Message(id = 523, value = "%s (%s): %s")
+  String domainRecordProblem(String record, String name, String status);
+
   @Message(id = 485, value = "The ACME challenge record for '%1$s' is missing or incorrect. Run "
       + "'streamx project domains get %1$s' for the required value.")
   String domainAcmeDelegationRecordInvalid(String domain);

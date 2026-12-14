@@ -21,6 +21,7 @@ import com.streamx.cli.platform.generated.model.DomainStatus.DnsChecksEnum;
 import com.streamx.cli.platform.generated.model.DomainStatusRecordsInner.StatusEnum;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.stream.Collectors;
 import picocli.CommandLine;
 
 @CommandLine.Command(
@@ -39,8 +40,6 @@ import picocli.CommandLine;
     }
 )
 public class GetCommand extends AbstractCommand<DomainStatusView> {
-
-  private static final Duration POLL_INTERVAL = Duration.ofSeconds(5);
 
   @CommandLine.Parameters(
       index = "0",
@@ -83,8 +82,8 @@ public class GetCommand extends AbstractCommand<DomainStatusView> {
         .row("DNS checks", DomainsSupport.describeDnsChecks(status.dnsChecks()))
         .row("Details", DomainsSupport.describeDnsCheckReason(status.failureReason()))
         .row("Attempts", status.attempts() == null ? null : status.attempts().toString())
-        .row("Last DNS check", status.lastCheckedAt())
-        .row("Next DNS check", status.nextCheckAt())
+        .row("Last checked", status.lastCheckedAt())
+        .row("Next check", status.nextCheckAt())
         .row("Verified at", status.verifiedAt());
     if (status.tlsCertificate() != null) {
       summary.row("TLS certificate", DomainsSupport.describeTlsCertificate(status.tlsCertificate()))
@@ -125,13 +124,13 @@ public class GetCommand extends AbstractCommand<DomainStatusView> {
         return new CommandResult<>(DomainStatusView.fromSavedStatus(configured));
       }
       Instant deadline = Instant.now().plus(waitTimeout);
-      Duration interval = DomainsSupport.resolvePollInterval(POLL_INTERVAL);
+      Duration interval = DomainsSupport.resolvePollInterval();
 
       while (true) {
         DomainStatusView status = api.status(context.org(), context.project(), configured);
         CommandResult<DomainStatusView> result = new CommandResult<>(status);
 
-        if (status.isSetupComplete()) {
+        if (Boolean.TRUE.equals(status.getReady())) {
           System.err.println(msg.domainTlsCertificateReady(domain));
           return result;
         }
@@ -176,7 +175,12 @@ public class GetCommand extends AbstractCommand<DomainStatusView> {
       case TLS_CERTIFICATE_NOT_READY -> msg.domainTlsCertificateNotReady(domain);
       case ACME_DELEGATION_RECORD_INVALID -> msg.domainAcmeDelegationRecordInvalid(domain);
       case TLS_CERTIFICATE_INVALID -> msg.domainTlsCertificateInvalid(domain);
-      case DNS_CHECKS_NOT_PASSED, TLS_CERTIFICATE_READY, TLS_CERTIFICATE_CHECK_FAILED ->
+      case TLS_CERTIFICATE_READY -> status.records().stream()
+          .filter(record -> !record.inPlace())
+          .map(record -> msg.domainRecordProblem(recordTitle(record), record.name(),
+              DomainsSupport.describeDnsRecord(record.status())))
+          .collect(Collectors.joining(System.lineSeparator()));
+      case DNS_CHECKS_NOT_PASSED, TLS_CERTIFICATE_CHECK_FAILED ->
           msg.domainTlsCertificateCheckFailed(domain);
     };
   }

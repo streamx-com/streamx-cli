@@ -47,7 +47,11 @@ public record DomainStatusView(
         domain.verifiedAt(), List.of());
   }
 
-  public boolean isSetupComplete() {
+  /** Saved verification alone cannot establish readiness without a live TLS check. */
+  public Boolean getReady() {
+    if (tlsCertificate == null) {
+      return null;
+    }
     return dnsChecks == DnsChecksEnum.PASSED
         && tlsCertificate == TlsCertificateEnum.TLS_CERTIFICATE_READY
         && records.stream().allMatch(DnsRecordCheckView::inPlace);

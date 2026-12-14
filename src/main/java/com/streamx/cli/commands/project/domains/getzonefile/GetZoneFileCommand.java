@@ -17,7 +17,7 @@ import picocli.CommandLine;
 @CommandLine.Command(
     name = "get-zone-file",
     header = "Print required DNS records in zone-file format",
-    description = "Export the required DNS records without running DNS or TLS certificate checks.",
+    description = "Export records for published domains without running DNS or TLS checks.",
     footer = {
         "",
         "Examples:",
@@ -33,7 +33,7 @@ public class GetZoneFileCommand extends AbstractCommand<String> {
       arity = "0..1",
       paramLabel = "<domain>",
       completionCandidates = DomainCompletionCandidates.class,
-      description = {"Domain ID or domain name", "  Default: all domains in the project"}
+      description = {"Domain ID or domain name", "  Default: all published domains"}
   )
   public String idOrDomain;
 

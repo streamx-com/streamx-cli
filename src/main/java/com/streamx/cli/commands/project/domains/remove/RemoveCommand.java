@@ -19,7 +19,8 @@ import picocli.CommandLine;
 @CommandLine.Command(
     name = "remove",
     header = "Remove a custom domain from a project",
-    description = "Stage removal by domain ID or domain name."
+    description = "Stage removal by domain ID or domain name. You can also remove a domain "
+        + "that was staged for addition but has not been published."
 )
 public class RemoveCommand extends AbstractSilentCommand {
 

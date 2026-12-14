@@ -18,7 +18,8 @@ import picocli.CommandLine;
 
 @CommandLine.Command(
     name = "list",
-    header = "List custom domains and their status"
+    header = "List published custom domains and their status",
+    description = "Use 'project config changes show' to review staged changes."
 )
 public class ListCommand extends AbstractCommand<List<ProjectDomainView>> {
 

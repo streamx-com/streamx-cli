@@ -34,8 +34,6 @@ import picocli.CommandLine;
 )
 public class VerifyCommand extends AbstractCommand<ProjectDomainView> {
 
-  private static final Duration POLL_INTERVAL = Duration.ofSeconds(10);
-
   @CommandLine.Parameters(
       index = "0",
       paramLabel = "<domain>",
@@ -49,7 +47,7 @@ public class VerifyCommand extends AbstractCommand<ProjectDomainView> {
 
   @CommandLine.Option(
       names = "--wait",
-      description = "Wait for the DNS checks to finish"
+      description = "Check every 5 seconds until DNS verification finishes"
   )
   public boolean wait;
 
@@ -100,7 +98,7 @@ public class VerifyCommand extends AbstractCommand<ProjectDomainView> {
       String checkedBefore
   ) {
     Instant deadline = Instant.now().plus(waitTimeout);
-    Duration interval = DomainsSupport.resolvePollInterval(POLL_INTERVAL);
+    Duration interval = DomainsSupport.resolvePollInterval();
     // The request restarts the DNS check window, so the requested check ends PENDING or
     // VERIFIED. FAILED only counts after that, never from the previous window: a scheduled check
     // may still finish between the read and the request.

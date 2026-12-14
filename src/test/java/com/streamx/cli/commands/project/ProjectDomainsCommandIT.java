@@ -481,7 +481,7 @@ class ProjectDomainsCommandIT extends CliBaseIT {
     result.assertSuccess();
     assertThat(result.stdout()).contains("shop.example.com", "PENDING", "lastCheckedAt",
             "nextCheckAt", "attempts", "OWNERSHIP_RECORD_NOT_MATCHED")
-        .doesNotContain("\"checkedAt\"")
+        .doesNotContain("\"checkedAt\"", "\"ready\"", "setupComplete")
         .doesNotContain("tlsCertificate", "streamx-domain-verification", "_acme-challenge");
     assertThat(platform.getRequests()).containsExactly(GET);
   }
@@ -523,6 +523,7 @@ class ProjectDomainsCommandIT extends CliBaseIT {
     assertThat(platform.getRequests())
         .containsExactly(GET, "POST " + DOMAINS_PATH + "/shop.example.com/verify");
     assertThat(result.stderr()).contains(msg.domainVerificationRequested("shop.example.com"));
+    assertThat(result.stdout()).contains("Details", "Last checked", "Next check", "Verified at");
   }
 
   @Test
@@ -621,15 +622,19 @@ class ProjectDomainsCommandIT extends CliBaseIT {
   }
 
   @Test
-  void shouldDescribeDomainDefaults() throws Exception {
+  void shouldDescribePollingAndDomainSelection() throws Exception {
     for (String command : new String[] {"get", "verify"}) {
       ProcessResult result = exec("project", "domains", command, "--help");
       result.assertSuccess();
-      assertThat(result.stdout()).as(command).containsOnlyOnce("Default: 1h");
+      assertThat(result.stdout()).as(command).contains("Check every 5 seconds");
     }
     ProcessResult zone = exec("project", "domains", "get-zone-file", "--help");
     zone.assertSuccess();
-    assertThat(zone.stdout()).contains("Default: all domains in the project");
+    assertThat(zone.stdout()).contains("Default: all published domains");
+    assertThat(exec("project", "domains", "list", "--help").stdout())
+        .contains("published custom domains", "config changes show");
+    assertThat(exec("project", "domains", "remove", "--help").stdout())
+        .contains("staged for addition");
   }
 
   @Test
@@ -687,8 +692,8 @@ class ProjectDomainsCommandIT extends CliBaseIT {
         DNS checks      = Checking DNS records
         Details         = Ownership verification record is missing or has the wrong value.
         Attempts        = 2
-        Last DNS check  = 2026-10-29T08:00:00Z
-        Next DNS check  = 2026-10-29T08:05:00Z
+        Last checked    = 2026-10-29T08:00:00Z
+        Next check      = 2026-10-29T08:05:00Z
         Verified at     = -
         TLS certificate = DNS checks have not passed
         Live check at   = 2026-10-29T09:00:00Z
@@ -785,6 +790,33 @@ class ProjectDomainsCommandIT extends CliBaseIT {
         .contains(msg.domainCheckingDnsUntil("shop.example.com", "2026-10-29T08:05:00Z"))
         .doesNotContain("DNS checks pending: Pending")
         .doesNotContain(msg.domainNotInMeshRoutes("shop.example.com"));
+  }
+
+  @Test
+  void shouldExplainRecordProblemsEvenWhenTheCertificateIsReady() throws Exception {
+    platform.queueChecks(StubDomainsServer.status("shop.example.com", "PASSED",
+        "TLS_CERTIFICATE_READY", "DNS_RECORD_MISSING", "DNS_RECORD_VALUE_MISMATCH"));
+
+    ProcessResult result = domains("get", "shop", "--fail-if-not-ready", "-o", "json");
+
+    result.assertExitCode(1);
+    assertThat(result.stdout()).contains("\"ready\" : false").doesNotContain("setupComplete");
+    assertThat(result.stderr())
+        .contains("Ownership verification record (_streamx-verification.shop.example.com): "
+            + "Record is missing", "ACME challenge record (_acme-challenge.shop.example.com): "
+            + "Record mismatch")
+        .doesNotContain(msg.domainTlsCertificateCheckFailed("shop.example.com"));
+  }
+
+  @Test
+  void shouldReportReadinessInYaml() throws Exception {
+    platform.queueChecks(StubDomainsServer.status("shop.example.com", "PASSED",
+        "TLS_CERTIFICATE_READY", "DNS_RECORD_MATCHES", "DNS_RECORD_MATCHES"));
+
+    ProcessResult result = domains("get", "shop", "-o", "yaml");
+
+    result.assertSuccess();
+    assertThat(result.stdout()).contains("ready: true").doesNotContain("setupComplete");
   }
 
   @Test

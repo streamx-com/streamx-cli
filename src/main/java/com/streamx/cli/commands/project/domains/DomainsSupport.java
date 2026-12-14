@@ -64,13 +64,13 @@ public final class DomainsSupport {
         .orElseThrow(() -> new CliException(msg.domainNotConfigured(domain, projectId)));
   }
 
-  public static Duration resolvePollInterval(Duration standard) {
+  public static Duration resolvePollInterval() {
     String interval = System.getenv(POLL_INTERVAL_MS);
     if (interval == null || interval.isBlank()) {
       interval = System.getProperty(POLL_INTERVAL_MS);
     }
     return interval == null || interval.isBlank()
-        ? standard : Duration.ofMillis(Long.parseLong(interval.trim()));
+        ? Duration.ofSeconds(5) : Duration.ofMillis(Long.parseLong(interval.trim()));
   }
 
   public static boolean waitForNextPoll(Duration interval, Instant deadline) {
@@ -173,11 +173,11 @@ public final class DomainsSupport {
         .row("Domain ID", domain.id())
         .row("Domain name", domain.domain())
         .row("DNS checks", describeDnsCheckState(domain))
-        .row("Reason", describeDnsCheckReason(domain.failureReason()))
+        .row("Details", describeDnsCheckReason(domain.failureReason()))
         .row("Attempts", domain.attempts() == null ? null : domain.attempts().toString())
         .row("Last checked", domain.lastCheckedAt())
         .row("Next check", domain.nextCheckAt())
-        .row("DNS checks passed at", domain.verifiedAt())
+        .row("Verified at", domain.verifiedAt())
         .render();
   }
 
