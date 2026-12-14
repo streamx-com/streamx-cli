@@ -68,8 +68,7 @@ public class EventCommand extends AbstractCommand<EventCommandResult> {
 
   @CommandLine.Parameters(
       index = "2",
-      description = {"Event subject", "  Default: template subject (the subject placeholder"
-          + " uses the payload path)"},
+      description = "Event subject",
       arity = "0..1"
   )
   public String eventSubject;

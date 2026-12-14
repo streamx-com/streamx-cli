@@ -23,13 +23,6 @@ import picocli.CommandLine.Model.UsageMessageSpec;
 /** Custom CLI's usage help formatting */
 public final class StreamxHelp extends Help {
 
-  // These lines describe runtime fallbacks. Picocli must leave omitted selectors unset.
-  public static final String ORG_DEFAULT = "  Default: current organization";
-  public static final String ORG_ENV = "  Environment: " + PlatformContext.STREAMX_ORG;
-  public static final String PROJECT_DEFAULT = "  Default: current project";
-  public static final String PROJECT_ENV = "  Environment: " + PlatformContext.STREAMX_PROJECT;
-  public static final String STDIN_DEFAULT = "  Default: standard input";
-
   private static final char REQUIRED_MARKER = '*';
 
   public StreamxHelp(CommandSpec spec, ColorScheme colorScheme) {
@@ -128,8 +121,8 @@ public final class StreamxHelp extends Help {
     return synopsis.toString();
   }
 
-  public static String defaultValue(ArgSpec argument) {
-    return argument.typeInfo().isBoolean() ? null : argument.defaultValue();
+  public static String defaultValue(OptionSpec option) {
+    return option.typeInfo().isBoolean() ? null : option.defaultValue();
   }
 
   public static boolean isRequired(OptionSpec option) {

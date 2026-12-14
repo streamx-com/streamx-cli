@@ -6,7 +6,6 @@ import com.streamx.cli.commands.project.RepositoryOptions;
 import com.streamx.cli.commands.project.domains.DomainsSupport;
 import com.streamx.cli.framework.AbstractCommand;
 import com.streamx.cli.framework.CommandResult;
-import com.streamx.cli.framework.StreamxHelp;
 import com.streamx.cli.platform.ClusterIdCompletionCandidates;
 import com.streamx.cli.platform.OrgIdCompletionCandidates;
 import com.streamx.cli.platform.PlatformClients;
@@ -26,7 +25,7 @@ public class CreateCommand extends AbstractCommand<Project> {
   @CommandLine.Option(
       names = "--org",
       paramLabel = "<orgId>",
-      description = {"Organization ID", StreamxHelp.ORG_DEFAULT, StreamxHelp.ORG_ENV},
+      description = "Organization ID (defaults to the current organization)",
       completionCandidates = OrgIdCompletionCandidates.class
   )
   public String orgId;

@@ -31,15 +31,13 @@ public class CommonOptions {
 
   @CommandLine.Option(
       names = {STREAMX_HOME_SHORT, STREAMX_HOME_LONG},
-      description = {"StreamX home path", "  Default: ~/.streamx", "  Environment: STREAMX_HOME"}
+      description = "StreamX home path [default: ~/.streamx, env: STREAMX_HOME]"
   )
   public String streamxHome;
 
   @CommandLine.Option(
       names = {CONTEXT_SHORT, CONTEXT_LONG},
-      description = {"Context to use for this invocation",
-          "  Default: active context, or 'default' if none is selected",
-          "  Environment: STREAMX_CONTEXT"},
+      description = "Context to use for this invocation [default: default, env: STREAMX_CONTEXT]",
       completionCandidates = ContextNameCompletionCandidates.class
   )
   public String context;

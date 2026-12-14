@@ -5,7 +5,6 @@ import static com.streamx.cli.i18n.MessageProvider.msg;
 import com.streamx.cli.framework.AbstractSilentCommand;
 import com.streamx.cli.framework.CommandResult;
 import com.streamx.cli.framework.DeleteConfirmation;
-import com.streamx.cli.framework.StreamxHelp;
 import com.streamx.cli.platform.OrgIdCompletionCandidates;
 import com.streamx.cli.platform.PlatformClients;
 import com.streamx.cli.platform.PlatformContext;
@@ -22,7 +21,7 @@ public class DeleteCommand extends AbstractSilentCommand {
   @CommandLine.Option(
       names = "--org",
       paramLabel = "<orgId>",
-      description = {"Organization ID", StreamxHelp.ORG_DEFAULT, StreamxHelp.ORG_ENV},
+      description = "Organization ID (defaults to the current organization)",
       completionCandidates = OrgIdCompletionCandidates.class
   )
   public String orgId;
@@ -30,7 +29,7 @@ public class DeleteCommand extends AbstractSilentCommand {
   @CommandLine.Parameters(
       index = "0",
       arity = "0..1",
-      description = {"Project ID", StreamxHelp.PROJECT_DEFAULT, StreamxHelp.PROJECT_ENV},
+      description = "Project ID (defaults to the current project)",
       completionCandidates = ProjectIdCompletionCandidates.class
   )
   public String projectId;

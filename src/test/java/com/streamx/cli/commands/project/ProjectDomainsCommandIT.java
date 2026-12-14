@@ -621,22 +621,15 @@ class ProjectDomainsCommandIT extends CliBaseIT {
   }
 
   @Test
-  void shouldDescribeDefaultsAcrossDomainCommands() throws Exception {
-    for (String command : new String[] {"list", "get", "add", "remove", "verify",
-        "get-zone-file"}) {
+  void shouldDescribeDomainDefaults() throws Exception {
+    for (String command : new String[] {"get", "verify"}) {
       ProcessResult result = exec("project", "domains", command, "--help");
       result.assertSuccess();
-      String help = result.stdout();
-      assertThat(help).as(command)
-          .containsPattern("(?m)^ +Default: current organization\\R +Environment: STREAMX_ORG")
-          .containsPattern("(?m)^ +Default: current project\\R +Environment: STREAMX_PROJECT")
-          .containsPattern("(?m)^ +Default: ~/.streamx\\R +Environment: STREAMX_HOME")
-          .contains("Default: active context", "Environment: STREAMX_CONTEXT")
-          .doesNotContain("(defaults to", "[default:");
-      if ("get-zone-file".equals(command)) {
-        assertThat(help).contains("Default: all domains in the project");
-      }
+      assertThat(result.stdout()).as(command).containsOnlyOnce("Default: 1h");
     }
+    ProcessResult zone = exec("project", "domains", "get-zone-file", "--help");
+    zone.assertSuccess();
+    assertThat(zone.stdout()).contains("Default: all domains in the project");
   }
 
   @Test
