@@ -5,6 +5,7 @@ import static com.streamx.cli.commands.project.StubDomainsServer.list;
 import static com.streamx.cli.i18n.MessageProvider.msg;
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.streamx.cli.commands.project.domains.DomainsSupport;
 import com.streamx.cli.platform.AccessTokens;
@@ -183,6 +184,34 @@ class ProjectDomainsCommandIT extends CliBaseIT {
 
     result.assertSuccess();
     assertThat(result.stdout()).contains(msg.domainsListEmpty());
+  }
+
+  @Test
+  void addReturnsOneObjectWithoutVerificationState() throws Exception {
+    ProcessResult result = domains("add", "shop", "shop.example.com", "-o", "json");
+    result.assertSuccess();
+    JsonNode added = new ObjectMapper().readTree(result.stdout());
+    assertThat(added.path("id").asText()).isEqualTo("shop");
+    assertThat(added.path("dnsRecords").size()).isEqualTo(2);
+    assertThat(added.has("state")).isFalse();
+  }
+
+  @Test
+  void verifyReturnsRequestedStateWithoutWaiting() throws Exception {
+    ProcessResult result = domains("verify", "shop", "-o", "json");
+    result.assertSuccess();
+    JsonNode checked = new ObjectMapper().readTree(result.stdout());
+    assertThat(checked.path("id").asText()).isEqualTo("shop");
+    assertThat(checked.path("state").asText()).isEqualTo("PENDING");
+  }
+
+  @Test
+  void viewerGetsActionableErrorsForDomainChanges() throws Exception {
+    platform.denyDomainSetup();
+    assertThat(domains("add", "blog", "blog.example.com").stderr())
+        .contains(msg.domainEditDenied(PROJECT));
+    assertThat(domains("remove", "shop").stderr()).contains(msg.domainEditDenied(PROJECT));
+    assertThat(domains("verify", "shop").stderr()).contains(msg.domainVerificationDenied(PROJECT));
   }
 
   @Test
@@ -450,16 +479,18 @@ class ProjectDomainsCommandIT extends CliBaseIT {
     ProcessResult result = domains("get", "shop", "-o", "json");
 
     result.assertSuccess();
-    assertThat(result.stdout()).contains("shop.example.com", "PENDING")
+    assertThat(result.stdout()).contains("shop.example.com", "PENDING", "lastCheckedAt",
+            "nextCheckAt", "attempts", "OWNERSHIP_RECORD_NOT_MATCHED")
+        .doesNotContain("\"checkedAt\"")
         .doesNotContain("tlsCertificate", "streamx-domain-verification", "_acme-challenge");
     assertThat(platform.getRequests()).containsExactly(GET);
   }
 
   @Test
-  void viewerCannotWatchDomainSetup() throws Exception {
+  void viewerCannotWaitForDomainReadiness() throws Exception {
     platform.denyDomainSetup();
 
-    ProcessResult result = domains("get", "shop", "--watch");
+    ProcessResult result = domains("get", "shop", "--wait");
 
     result.assertExitCode(1);
     assertThat(result.stderr()).contains(msg.domainSetupRequiresEditor());
@@ -476,7 +507,7 @@ class ProjectDomainsCommandIT extends CliBaseIT {
 
   @Test
   void shouldNotRequestDnsCheckForPassedDomain() throws Exception {
-    ProcessResult result = domains("check", "www.example.com");
+    ProcessResult result = domains("verify", "www.example.com");
 
     result.assertSuccess();
     assertThat(platform.getRequests()).containsExactly(GET);
@@ -486,22 +517,22 @@ class ProjectDomainsCommandIT extends CliBaseIT {
 
   @Test
   void shouldRequestDnsCheckWithoutWaiting() throws Exception {
-    ProcessResult result = domains("check", "shop.example.com");
+    ProcessResult result = domains("verify", "shop.example.com");
 
     result.assertSuccess();
     assertThat(platform.getRequests())
         .containsExactly(GET, "POST " + DOMAINS_PATH + "/shop.example.com/verify");
-    assertThat(result.stderr()).contains(msg.domainDnsCheckRequested("shop.example.com"));
+    assertThat(result.stderr()).contains(msg.domainVerificationRequested("shop.example.com"));
   }
 
   @Test
   void shouldRequestDnsCheckById() throws Exception {
-    ProcessResult result = domains("check", "shop");
+    ProcessResult result = domains("verify", "shop");
 
     result.assertSuccess();
     assertThat(platform.getRequests())
         .containsExactly(GET, "POST " + DOMAINS_PATH + "/shop.example.com/verify");
-    assertThat(result.stderr()).contains(msg.domainDnsCheckRequested("shop.example.com"));
+    assertThat(result.stderr()).contains(msg.domainVerificationRequested("shop.example.com"));
   }
 
   @Test
@@ -516,7 +547,7 @@ class ProjectDomainsCommandIT extends CliBaseIT {
             "2026-10-29T08:00:30Z")),
         list(domain("shop.example.com", "VERIFIED", null, "2026-10-29T08:01:00Z")));
 
-    ProcessResult result = domains("check", "shop.example.com", "--wait");
+    ProcessResult result = domains("verify", "shop.example.com", "--wait");
 
     result.assertSuccess();
     assertThat(result.stdout()).containsPattern("DNS checks\\s+= DNS checks passed");
@@ -535,7 +566,7 @@ class ProjectDomainsCommandIT extends CliBaseIT {
         list(domain("shop.example.com", "FAILED", "DNS_CHECK_WINDOW_EXPIRED",
             "2026-10-29T09:00:00Z")));
 
-    ProcessResult result = domains("check", "shop.example.com", "--wait");
+    ProcessResult result = domains("verify", "shop.example.com", "--wait");
 
     result.assertExitCode(1);
     assertThat(result.stdout()).containsPattern("DNS checks\\s+= DNS checks timed out");
@@ -554,7 +585,7 @@ class ProjectDomainsCommandIT extends CliBaseIT {
             "2026-10-29T08:00:20Z")),
         list(domain("shop.example.com", "VERIFIED", null, "2026-10-29T08:00:40Z")));
 
-    ProcessResult result = domains("check", "shop.example.com", "--wait");
+    ProcessResult result = domains("verify", "shop.example.com", "--wait");
 
     result.assertSuccess();
     assertThat(result.stderr()).contains(msg.domainDnsChecksPassed("shop.example.com"));
@@ -562,18 +593,18 @@ class ProjectDomainsCommandIT extends CliBaseIT {
 
   @Test
   void shouldStopWaitingAtTheTimeout() throws Exception {
-    ProcessResult result = domains("check", "shop.example.com", "--wait", "--timeout", "1s");
+    ProcessResult result = domains("verify", "shop.example.com", "--wait", "--wait-timeout", "1s");
 
     result.assertExitCode(1);
     assertThat(result.stderr())
-        .contains(msg.domainDnsCheckWaitTimedOut("shop.example.com", "1s"));
+        .contains(msg.domainVerificationWaitTimedOut("shop.example.com", "1s"));
   }
 
   @Test
   void shouldStopWaitingWhenTheDomainIsRemoved() throws Exception {
     platform.queueLists(list(SHOP_PENDING), list(WWW_VERIFIED));
 
-    ProcessResult result = domains("check", "shop.example.com", "--wait");
+    ProcessResult result = domains("verify", "shop.example.com", "--wait");
 
     result.assertExitCode(1);
     assertThat(result.stderr())
@@ -583,14 +614,42 @@ class ProjectDomainsCommandIT extends CliBaseIT {
   @Test
   void shouldRejectInvalidTimeout() throws Exception {
     ProcessResult result = domains(
-        "check", "shop.example.com", "--wait", "--timeout", "PT1H");
+        "verify", "shop.example.com", "--wait", "--wait-timeout", "PT1H");
 
     result.assertExitCode(2);
     assertThat(result.stderr()).contains(msg.invalidDuration("PT1H"));
   }
 
   @Test
-  void shouldSucceedWithIncompleteSetupByDefault() throws Exception {
+  void shouldDescribeDefaultsAcrossDomainCommands() throws Exception {
+    for (String command : new String[] {"list", "get", "add", "remove", "verify",
+        "get-zone-file"}) {
+      ProcessResult result = exec("project", "domains", command, "--help");
+      result.assertSuccess();
+      String help = result.stdout();
+      assertThat(help).as(command)
+          .containsPattern("(?m)^ +Default: current organization\\R +Environment: STREAMX_ORG")
+          .containsPattern("(?m)^ +Default: current project\\R +Environment: STREAMX_PROJECT")
+          .containsPattern("(?m)^ +Default: ~/.streamx\\R +Environment: STREAMX_HOME")
+          .contains("Default: active context", "Environment: STREAMX_CONTEXT")
+          .doesNotContain("(defaults to", "[default:");
+      if ("get-zone-file".equals(command)) {
+        assertThat(help).contains("Default: all domains in the project");
+      }
+    }
+  }
+
+  @Test
+  void shouldGroupWaitOptionsInGetHelp() throws Exception {
+    ProcessResult result = exec("project", "domains", "get", "--help");
+
+    result.assertSuccess();
+    assertThat(result.stdout())
+        .containsSubsequence("--wait ", "--wait-timeout", "--fail-if-not-ready");
+  }
+
+  @Test
+  void shouldSucceedByDefaultWhenDomainIsNotReady() throws Exception {
     for (String certificate : new String[] {"DNS_CHECKS_NOT_PASSED",
         "TLS_CERTIFICATE_NOT_READY", "TLS_CERTIFICATE_INVALID", "TLS_CERTIFICATE_CHECK_FAILED"}) {
       platform.queueChecks(StubDomainsServer.status("shop.example.com", "PENDING", certificate,
@@ -606,7 +665,7 @@ class ProjectDomainsCommandIT extends CliBaseIT {
 
   @Test
   void shouldRejectGetOfUnknownDomainIdEvenWithFailureFlag() throws Exception {
-    ProcessResult result = domains("get", "unknown-id", "--fail-on-incomplete-setup");
+    ProcessResult result = domains("get", "unknown-id", "--fail-if-not-ready");
 
     result.assertExitCode(1);
     assertThat(result.stderr()).contains(msg.domainNotConfigured("unknown-id", PROJECT));
@@ -626,15 +685,20 @@ class ProjectDomainsCommandIT extends CliBaseIT {
         "DNS_CHECKS_NOT_PASSED",
         "DNS_RECORD_MISSING", "DNS_RECORD_VALUE_MISMATCH"));
 
-    ProcessResult result = domains("get", "shop.example.com", "--fail-on-incomplete-setup");
+    ProcessResult result = domains("get", "shop.example.com", "--fail-if-not-ready");
 
     result.assertExitCode(1);
     assertThat(result.stdout()).isEqualToNormalizingNewlines("""
         Domain ID       = shop
         Domain name     = shop.example.com
         DNS checks      = Checking DNS records
+        Details         = Ownership verification record is missing or has the wrong value.
+        Attempts        = 2
+        Last DNS check  = 2026-10-29T08:00:00Z
+        Next DNS check  = 2026-10-29T08:05:00Z
+        Verified at     = -
         TLS certificate = DNS checks have not passed
-        Last checked    = 2026-10-29T09:00:00Z
+        Live check at   = 2026-10-29T09:00:00Z
 
         Ownership verification record
           Status         = Record is missing
@@ -661,7 +725,7 @@ class ProjectDomainsCommandIT extends CliBaseIT {
         .replace("0a1b2c3d.acme.example.net", target)
         .replace("streamx-domain-verification=b3Jn", txt));
 
-    ProcessResult result = domains("get", "shop.example.com", "--fail-on-incomplete-setup");
+    ProcessResult result = domains("get", "shop.example.com", "--fail-if-not-ready");
 
     result.assertExitCode(1);
     assertThat(result.stdout().lines().toList())
@@ -692,7 +756,7 @@ class ProjectDomainsCommandIT extends CliBaseIT {
         "DOMAIN_NOT_IN_MESH_ROUTES",
         "DNS_RECORD_MATCHES", "DNS_RECORD_MATCHES"));
 
-    ProcessResult result = domains("get", "shop.example.com", "--fail-on-incomplete-setup");
+    ProcessResult result = domains("get", "shop.example.com", "--fail-if-not-ready");
 
     result.assertExitCode(1);
     assertThat(result.stderr())
@@ -706,7 +770,7 @@ class ProjectDomainsCommandIT extends CliBaseIT {
         "DNS_CHECKS_NOT_PASSED",
         "DNS_RECORD_MATCHES", "DNS_RECORD_MATCHES"));
 
-    ProcessResult result = domains("get", "shop.example.com", "--fail-on-incomplete-setup");
+    ProcessResult result = domains("get", "shop.example.com", "--fail-if-not-ready");
 
     result.assertExitCode(1);
     assertThat(result.stderr())
@@ -721,7 +785,7 @@ class ProjectDomainsCommandIT extends CliBaseIT {
         list(domain("shop.example.com", "PENDING", null, "2026-10-29T08:00:30Z")),
         list(domain("shop.example.com", "VERIFIED", null, "2026-10-29T08:01:00Z")));
 
-    ProcessResult result = domains("check", "shop.example.com", "--wait");
+    ProcessResult result = domains("verify", "shop.example.com", "--wait");
 
     result.assertSuccess();
     assertThat(result.stderr())
@@ -736,7 +800,7 @@ class ProjectDomainsCommandIT extends CliBaseIT {
         "TLS_CERTIFICATE_READY",
         "DNS_RECORD_MATCHES", "DNS_RECORD_MATCHES"));
 
-    ProcessResult result = domains("get", "shop.example.com", "--fail-on-incomplete-setup");
+    ProcessResult result = domains("get", "shop.example.com", "--fail-if-not-ready");
 
     result.assertSuccess();
     assertThat(result.stderr())
@@ -765,7 +829,7 @@ class ProjectDomainsCommandIT extends CliBaseIT {
   }
 
   @Test
-  void shouldWatchUntilTheDomainIsReady() throws Exception {
+  void shouldWaitUntilTheDomainIsReady() throws Exception {
     platform.queueChecks(
         StubDomainsServer.status("shop.example.com", "PENDING", "DNS_CHECKS_NOT_PASSED",
             "DNS_RECORD_MISSING", "DNS_RECORD_MISSING"),
@@ -774,7 +838,7 @@ class ProjectDomainsCommandIT extends CliBaseIT {
         StubDomainsServer.status("shop.example.com", "PASSED", "TLS_CERTIFICATE_READY",
             "DNS_RECORD_MATCHES", "DNS_RECORD_MATCHES"));
 
-    ProcessResult result = domains("get", "shop.example.com", "--watch");
+    ProcessResult result = domains("get", "shop.example.com", "--wait");
 
     result.assertSuccess();
     // Earlier rounds are progress on stderr; stdout holds the final result only.
@@ -791,6 +855,28 @@ class ProjectDomainsCommandIT extends CliBaseIT {
   }
 
   @Test
+  void shouldReturnLastStatusWhenGetTimesOut() throws Exception {
+    clearEnv(DomainsSupport.POLL_INTERVAL_MS);
+    platform.queueChecks(StubDomainsServer.status("shop.example.com", "PASSED",
+        "TLS_CERTIFICATE_NOT_READY", "DNS_RECORD_MATCHES", "DNS_RECORD_MATCHES"));
+
+    ProcessResult result = domains("get", "shop", "--wait", "--wait-timeout", "1s", "-o", "json");
+
+    result.assertExitCode(1);
+    assertThat(result.stderr())
+        .contains(msg.domainVerificationWaitTimedOut("shop.example.com", "1s"));
+    assertThat(new ObjectMapper().readTree(result.stdout()).path("tlsCertificate").asText())
+        .isEqualTo("TLS_CERTIFICATE_NOT_READY");
+    assertThat(platform.getRequests()).filteredOn(path -> path.endsWith("/status")).hasSize(1);
+  }
+
+  @Test
+  void shouldRejectInvalidGetWaitTimeout() throws Exception {
+    domains("get", "shop", "--wait", "--wait-timeout", "0s").assertExitCode(2);
+    assertThat(platform.getRequests()).isEmpty();
+  }
+
+  @Test
   void shouldRejectGetOfUnknownDomain() throws Exception {
     ProcessResult result = domains("get", "blog.example.com");
 
@@ -804,7 +890,7 @@ class ProjectDomainsCommandIT extends CliBaseIT {
         "TLS_CERTIFICATE_INVALID", "DNS_RECORD_MATCHES", "DNS_LOOKUP_FAILED"));
 
     ProcessResult result = domains("get", "shop.example.com",
-        "--fail-on-incomplete-setup", "-o", "json");
+        "--fail-if-not-ready", "-o", "json");
 
     result.assertExitCode(1);
     assertThat(result.stdout())

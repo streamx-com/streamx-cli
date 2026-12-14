@@ -1,5 +1,8 @@
 package com.streamx.cli.platform;
 
+import static com.streamx.cli.i18n.MessageProvider.msg;
+
+import com.streamx.cli.framework.CliException;
 import com.streamx.cli.platform.generated.api.ProjectsResourceApi;
 import com.streamx.cli.platform.generated.api.StatusResourceApi;
 import com.streamx.cli.platform.generated.model.CreateProjectRequest;
@@ -9,6 +12,7 @@ import com.streamx.cli.platform.generated.model.ProjectRequest;
 import com.streamx.cli.platform.generated.model.ProjectStatus;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
 
 public class ProjectsApi {
 
@@ -53,7 +57,7 @@ public class ProjectsApi {
   }
 
   public Project create(String orgId, String name, String description,
-      RepositorySettings repository, List<String> clusters) {
+      RepositorySettings repository, List<String> clusters, Map<String, String> domains) {
     CreateProjectRequest request = new CreateProjectRequest().name(name).description(description);
     if (repository != null) {
       request.repository(new CreateProjectRequestRepository()
@@ -64,7 +68,17 @@ public class ProjectsApi {
     if (clusters != null && !clusters.isEmpty()) {
       request.clusters(clusters);
     }
-    return clients.call(() -> api.createProject(orgId, request, null, null), Project.class);
+    if (domains != null) {
+      request.domains(domains);
+    }
+    try {
+      return clients.call(() -> api.createProject(orgId, request, null, null), Project.class);
+    } catch (PlatformClients.RequestFailedException e) {
+      if (e.status() == 403) {
+        throw new CliException(msg.projectCreationDenied(orgId), e);
+      }
+      throw e;
+    }
   }
 
   public Project update(String orgId, String projectId, String name, String description) {

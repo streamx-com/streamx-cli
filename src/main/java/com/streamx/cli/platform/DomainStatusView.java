@@ -8,22 +8,30 @@ import io.quarkus.runtime.annotations.RegisterForReflection;
 import java.util.List;
 
 @RegisterForReflection
+@JsonInclude(JsonInclude.Include.NON_NULL)
 public record DomainStatusView(
     String id,
     String domain,
     String checkedAt,
     DnsChecksEnum dnsChecks,
-    @JsonInclude(JsonInclude.Include.NON_NULL) TlsCertificateEnum tlsCertificate,
+    TlsCertificateEnum tlsCertificate,
+    String failureReason,
+    Integer attempts,
+    String lastCheckedAt,
+    String nextCheckAt,
+    String verifiedAt,
     List<DnsRecordCheckView> records
 ) {
 
-  public static DomainStatusView from(String id, DomainStatus status) {
+  public static DomainStatusView from(ProjectDomainView saved, DomainStatus status) {
     return new DomainStatusView(
-        id,
+        saved.id(),
         status.getDomain(),
         status.getCheckedAt(),
         status.getDnsChecks(),
         status.getTlsCertificate(),
+        saved.failureReason(), saved.attempts(), saved.lastCheckedAt(), saved.nextCheckAt(),
+        saved.verifiedAt(),
         status.getRecords() == null ? List.of()
             : status.getRecords().stream().map(DnsRecordCheckView::from).toList());
   }
@@ -34,8 +42,9 @@ public record DomainStatusView(
       case VERIFIED -> DnsChecksEnum.PASSED;
       case FAILED -> DnsChecksEnum.FAILED;
     };
-    return new DomainStatusView(domain.id(), domain.domain(), domain.lastCheckedAt(), dnsChecks,
-        null, List.of());
+    return new DomainStatusView(domain.id(), domain.domain(), null, dnsChecks, null,
+        domain.failureReason(), domain.attempts(), domain.lastCheckedAt(), domain.nextCheckAt(),
+        domain.verifiedAt(), List.of());
   }
 
   public boolean isSetupComplete() {

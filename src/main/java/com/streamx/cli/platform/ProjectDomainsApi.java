@@ -9,6 +9,7 @@ import com.streamx.cli.platform.generated.model.DomainRequest;
 import com.streamx.cli.platform.generated.model.DomainStatus;
 import com.streamx.cli.platform.generated.model.ProjectDomainDnsRecords;
 import com.streamx.cli.platform.generated.model.ProjectDomains;
+import com.streamx.cli.platform.generated.model.VerifyDomain200Response;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -53,10 +54,7 @@ public class ProjectDomainsApi {
       if (e.status() == FORBIDDEN) {
         throw new CliException(msg.domainSetupRequiresEditor(), e);
       }
-      if (e.status() == NOT_IMPLEMENTED) {
-        throw new CliException(msg.domainsNotSupported(), e);
-      }
-      throw e;
+      throw translateFailure(e);
     }
   }
 
@@ -68,34 +66,73 @@ public class ProjectDomainsApi {
   }
 
   public void remove(String orgId, String projectId, String id) {
-    clients.call(() -> api.removeProjectDomain(id, orgId, projectId, null, null));
-  }
-
-  public ProjectDomainView add(String orgId, String projectId, String id, String domain) {
-    DomainRequest body = new DomainRequest().id(id).domain(domain);
-    try {
-      return ProjectDomainView.fromAdded(call(projectId, () -> clients.call(
-          () -> api.addProjectDomain(orgId, projectId, body, null, null),
-          ProjectDomainDnsRecords.class)));
-    } catch (PlatformClients.RequestFailedException e) {
-      if (e.status() == BAD_REQUEST && !e.violations().isEmpty()) {
-        throw new CliException(msg.domainsRejected(
-            rejected(e.violations(), Map.of(id, domain))), e);
-      }
-      throw e;
-    }
-  }
-
-  public void checkDomainDns(String orgId, String projectId, String domain) {
-    call(projectId, () -> {
-      clients.call(() -> api.checkDomainDns(domain, orgId, projectId, null, null));
+    edit(orgId, projectId, Map.of(), () -> {
+      clients.call(() -> api.removeProjectDomain(id, orgId, projectId, null, null));
       return null;
     });
   }
 
-  public boolean canReadSetup(String orgId, String projectId, String domain) {
+  public ProjectDomainDnsRecords add(String orgId, String projectId, String id, String domain) {
+    DomainRequest body = new DomainRequest().id(id).domain(domain);
+    return edit(orgId, projectId, Map.of(id, domain), () -> clients.call(
+        () -> api.addProjectDomain(orgId, projectId, body, null, null),
+        ProjectDomainDnsRecords.class));
+  }
+
+  private <T> T edit(String orgId, String projectId, Map<String, String> domains,
+      Supplier<T> request) {
     try {
-      clients.call(() -> api.getProjectDomainStatus(domain, orgId, projectId, true, null));
+      return request.get();
+    } catch (PlatformClients.NotFoundException e) {
+      // Edits can return 404 for denied access. Only name the required role for a visible project.
+      list(orgId, projectId);
+      if (!canEdit(orgId, projectId)) {
+        throw new CliException(msg.domainEditDenied(projectId), e);
+      }
+      throw e;
+    } catch (PlatformClients.RequestFailedException e) {
+      if (e.status() == FORBIDDEN) {
+        throw new CliException(msg.domainEditDenied(projectId), e);
+      }
+      if (e.status() == BAD_REQUEST && !e.violations().isEmpty()) {
+        throw new CliException(msg.domainsRejected(rejected(e.violations(), domains)), e);
+      }
+      throw translateFailure(e);
+    }
+  }
+
+  public ProjectDomainView verifyDomain(String orgId, String projectId, String domain) {
+    try {
+      return ProjectDomainView.from(clients.call(
+          () -> api.verifyDomain(domain, orgId, projectId, null, null),
+          VerifyDomain200Response.class));
+    } catch (PlatformClients.NotFoundException e) {
+      if (!permitted(() -> clients.call(
+          () -> api.verifyDomain(domain, orgId, projectId, true, null)))) {
+        throw new CliException(msg.domainVerificationDenied(projectId), e);
+      }
+      throw new CliException(msg.domainNotConfigured(domain, projectId), e);
+    } catch (PlatformClients.RequestFailedException e) {
+      if (e.status() == FORBIDDEN) {
+        throw new CliException(msg.domainVerificationDenied(projectId), e);
+      }
+      throw translateFailure(e);
+    }
+  }
+
+  private boolean canEdit(String orgId, String projectId) {
+    return permitted(() -> clients.call(
+        () -> api.addProjectDomain(orgId, projectId, null, true, null)));
+  }
+
+  public boolean canReadSetup(String orgId, String projectId, String domain) {
+    return permitted(() -> clients.call(
+        () -> api.getProjectDomainStatus(domain, orgId, projectId, true, null)));
+  }
+
+  private static boolean permitted(Runnable check) {
+    try {
+      check.run();
       return true;
     } catch (PlatformClients.NotFoundException e) {
       return false;
@@ -103,10 +140,7 @@ public class ProjectDomainsApi {
       if (e.status() == FORBIDDEN) {
         return false;
       }
-      if (e.status() == NOT_IMPLEMENTED) {
-        throw new CliException(msg.domainsNotSupported(), e);
-      }
-      throw e;
+      throw translateFailure(e);
     }
   }
 
@@ -115,7 +149,7 @@ public class ProjectDomainsApi {
    * StreamX endpoints.
    */
   public DomainStatusView status(String orgId, String projectId, ProjectDomainView domain) {
-    return DomainStatusView.from(domain.id(), call(projectId, () -> clients.call(
+    return DomainStatusView.from(domain, call(projectId, () -> clients.call(
         () -> api.getProjectDomainStatus(domain.domain(), orgId, projectId, null, null),
         DomainStatus.class)));
   }
@@ -126,11 +160,12 @@ public class ProjectDomainsApi {
     } catch (PlatformClients.NotFoundException e) {
       throw new CliException(msg.domainsNotFound(projectId), e);
     } catch (PlatformClients.RequestFailedException e) {
-      if (e.status() == NOT_IMPLEMENTED) {
-        throw new CliException(msg.domainsNotSupported(), e);
-      }
-      throw e;
+      throw translateFailure(e);
     }
+  }
+
+  private static CliException translateFailure(PlatformClients.RequestFailedException e) {
+    return e.status() == NOT_IMPLEMENTED ? new CliException(msg.domainsNotSupported(), e) : e;
   }
 
   private static List<ProjectDomainView> views(ProjectDomains domains) {

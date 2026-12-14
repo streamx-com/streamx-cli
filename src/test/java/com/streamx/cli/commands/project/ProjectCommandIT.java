@@ -184,7 +184,28 @@ class ProjectCommandIT extends CliBaseIT {
         .containsExactly("POST /api/v1/organizations/" + ORG + "/projects");
     assertThat(platform.getRequestBodies().get(0))
         .contains("\"name\":\"web\"", "\"description\":\"Frontend\"");
+    assertThat(platform.getRequestBodies().getFirst()).doesNotContain("\"domains\":{}");
     assertThat(result.stdout()).contains(msg.projectCreated("web", "so-web"));
+  }
+
+  @Test
+  void shouldRejectMalformedInitialDomainsAndDuplicateIds() throws Exception {
+    exec("project", "create", "web", "--org", ORG, "--domains", "shop=").assertExitCode(1);
+    exec("project", "create", "web", "--org", ORG, "--domains",
+        "shop=shop.example.com,shop=other.example.com").assertExitCode(1);
+    assertThat(platform.getRequests()).isEmpty();
+  }
+
+  @Test
+  void shouldCreateProjectWithInitialDomains() throws Exception {
+    ProcessResult result = exec("project", "create", "web", "--org", ORG,
+        "--domains", "shop=Shop.example.com,blog=blog.example.com");
+
+    result.assertSuccess();
+    assertThat(platform.getRequestBodies()).hasSize(1);
+    assertThat(platform.getRequestBodies().getFirst())
+        .contains(
+            "\"domains\":{", "\"shop\":\"shop.example.com\"", "\"blog\":\"blog.example.com\"");
   }
 
   @Test

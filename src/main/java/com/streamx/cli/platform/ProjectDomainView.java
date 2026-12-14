@@ -1,11 +1,9 @@
 package com.streamx.cli.platform;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
-import com.streamx.cli.platform.generated.model.CheckDomainDns200Response;
-import com.streamx.cli.platform.generated.model.CheckDomainDns200Response.StateEnum;
-import com.streamx.cli.platform.generated.model.ProjectDomainDnsRecords;
+import com.streamx.cli.platform.generated.model.VerifyDomain200Response;
+import com.streamx.cli.platform.generated.model.VerifyDomain200Response.StateEnum;
 import io.quarkus.runtime.annotations.RegisterForReflection;
-import java.util.List;
 
 @RegisterForReflection
 @JsonInclude(JsonInclude.Include.NON_NULL)
@@ -17,11 +15,10 @@ public record ProjectDomainView(
     Integer attempts,
     String lastCheckedAt,
     String nextCheckAt,
-    String verifiedAt,
-    List<DnsRecordView> dnsRecords
+    String verifiedAt
 ) {
 
-  public static ProjectDomainView from(CheckDomainDns200Response domain) {
+  public static ProjectDomainView from(VerifyDomain200Response domain) {
     return new ProjectDomainView(
         domain.getId(),
         domain.getDomain(),
@@ -30,14 +27,7 @@ public record ProjectDomainView(
         domain.getAttempts(),
         domain.getLastCheckedAt(),
         domain.getNextCheckAt(),
-        domain.getVerifiedAt(),
-        null);
-  }
-
-  public static ProjectDomainView fromAdded(ProjectDomainDnsRecords domain) {
-    return new ProjectDomainView(domain.getId(), domain.getDomain(), StateEnum.PENDING,
-        null, null, null, null, null,
-        domain.getDnsRecords().stream().map(DnsRecordView::from).toList());
+        domain.getVerifiedAt());
   }
 
   public boolean dnsChecksPassed() {

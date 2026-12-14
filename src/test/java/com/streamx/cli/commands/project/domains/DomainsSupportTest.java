@@ -5,11 +5,11 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.streamx.cli.platform.DnsRecordView;
 import com.streamx.cli.platform.ProjectDomainView;
-import com.streamx.cli.platform.generated.model.CheckDomainDns200Response.StateEnum;
 import com.streamx.cli.platform.generated.model.DomainStatus.DnsChecksEnum;
 import com.streamx.cli.platform.generated.model.DomainStatus.TlsCertificateEnum;
 import com.streamx.cli.platform.generated.model.DomainStatusRecordsInner.StatusEnum;
 import com.streamx.cli.platform.generated.model.ProjectDomainDnsRecordsDnsRecordsInner.TypeEnum;
+import com.streamx.cli.platform.generated.model.VerifyDomain200Response.StateEnum;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
@@ -83,7 +83,6 @@ class DomainsSupportTest {
   }
 
   private static ProjectDomainView domain(String id, String hostname) {
-    return new ProjectDomainView(id, hostname, StateEnum.PENDING, null, null, null, null, null,
-        List.of());
+    return new ProjectDomainView(id, hostname, StateEnum.PENDING, null, null, null, null, null);
   }
 }

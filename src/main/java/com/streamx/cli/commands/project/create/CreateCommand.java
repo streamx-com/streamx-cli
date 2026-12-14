@@ -2,9 +2,11 @@ package com.streamx.cli.commands.project.create;
 
 import static com.streamx.cli.i18n.MessageProvider.msg;
 
+import com.streamx.cli.commands.project.RepositoryOptions;
+import com.streamx.cli.commands.project.domains.DomainsSupport;
 import com.streamx.cli.framework.AbstractCommand;
-import com.streamx.cli.framework.CliException;
 import com.streamx.cli.framework.CommandResult;
+import com.streamx.cli.framework.StreamxHelp;
 import com.streamx.cli.platform.ClusterIdCompletionCandidates;
 import com.streamx.cli.platform.OrgIdCompletionCandidates;
 import com.streamx.cli.platform.PlatformClients;
@@ -12,10 +14,6 @@ import com.streamx.cli.platform.PlatformContext;
 import com.streamx.cli.platform.ProjectsApi;
 import com.streamx.cli.platform.ProjectsApi.RepositorySettings;
 import com.streamx.cli.platform.generated.model.Project;
-import java.io.IOException;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.util.Base64;
 import java.util.List;
 import picocli.CommandLine;
 
@@ -28,7 +26,7 @@ public class CreateCommand extends AbstractCommand<Project> {
   @CommandLine.Option(
       names = "--org",
       paramLabel = "<orgId>",
-      description = "Organization ID (defaults to the current organization)",
+      description = {"Organization ID", StreamxHelp.ORG_DEFAULT, StreamxHelp.ORG_ENV},
       completionCandidates = OrgIdCompletionCandidates.class
   )
   public String orgId;
@@ -48,32 +46,6 @@ public class CreateCommand extends AbstractCommand<Project> {
   @CommandLine.ArgGroup(exclusive = false)
   public RepositoryOptions repository;
 
-  public static class RepositoryOptions {
-
-    @CommandLine.Option(
-        names = "--repository-uri",
-        required = true,
-        paramLabel = "<uri>",
-        description = "Git repository URI to connect to the project"
-    )
-    public String uri;
-
-    @CommandLine.Option(
-        names = "--repository-branch",
-        required = true,
-        paramLabel = "<branch>",
-        description = "Git branch the platform deploys from"
-    )
-    public String branch;
-
-    @CommandLine.Option(
-        names = "--ssh-private-key",
-        paramLabel = "<file>",
-        description = "SSH private key file for private repositories"
-    )
-    public Path sshPrivateKey;
-  }
-
   @CommandLine.Option(
       names = "--clusters",
       split = ",",
@@ -82,6 +54,15 @@ public class CreateCommand extends AbstractCommand<Project> {
       completionCandidates = ClusterIdCompletionCandidates.class
   )
   public List<String> clusters;
+
+  @CommandLine.Option(
+      names = "--domains",
+      split = ",",
+      paramLabel = "<id=domain>",
+      description = "Initial domains, for example shop=shop.example.com,blog=blog.example.com. "
+          + "Replaces the repository's domain selection."
+  )
+  public List<String> domains;
 
   @Override
   public String getTextOutput(CommandResult<Project> result) {
@@ -93,22 +74,11 @@ public class CreateCommand extends AbstractCommand<Project> {
   public CommandResult<Project> runCommand() {
     orgId = PlatformContext.requireOrg(orgId);
     RepositorySettings repositorySettings = repository == null ? null
-        : new RepositorySettings(repository.uri, repository.branch, readKeyBase64());
+        : repository.settings();
     try (PlatformClients client = PlatformClients.fromConfig()) {
       return new CommandResult<>(new ProjectsApi(client)
-          .create(orgId, name, description, repositorySettings, clusters));
-    }
-  }
-
-  private String readKeyBase64() {
-    if (repository.sshPrivateKey == null) {
-      return null;
-    }
-    try {
-      return Base64.getEncoder().encodeToString(Files.readAllBytes(repository.sshPrivateKey));
-    } catch (IOException e) {
-      throw new CliException(
-          msg.projectSshKeyFileUnreadable(repository.sshPrivateKey.toString(), e.getMessage()), e);
+          .create(orgId, name, description, repositorySettings, clusters,
+              domains == null ? null : DomainsSupport.parseDomains(domains)));
     }
   }
 }

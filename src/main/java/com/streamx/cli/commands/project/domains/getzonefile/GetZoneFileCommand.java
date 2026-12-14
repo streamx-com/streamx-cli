@@ -33,7 +33,7 @@ public class GetZoneFileCommand extends AbstractCommand<String> {
       arity = "0..1",
       paramLabel = "<domain>",
       completionCandidates = DomainCompletionCandidates.class,
-      description = "Domain ID or domain name. Defaults to all domains in the project."
+      description = {"Domain ID or domain name", "  Default: all domains in the project"}
   )
   public String idOrDomain;
 

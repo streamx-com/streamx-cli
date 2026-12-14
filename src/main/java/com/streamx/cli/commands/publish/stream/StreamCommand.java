@@ -7,6 +7,7 @@ import com.streamx.cli.commands.publish.AbortStreamException;
 import com.streamx.cli.framework.AbstractCommand;
 import com.streamx.cli.framework.CliException;
 import com.streamx.cli.framework.CommandResult;
+import com.streamx.cli.framework.StreamxHelp;
 import com.streamx.cli.ingestion.CloudEventsSerde;
 import com.streamx.cli.ingestion.ConcatenatedJsonSerde;
 import com.streamx.cli.ingestion.IngestionClientConfig;
@@ -38,7 +39,7 @@ public class StreamCommand extends AbstractCommand<StreamCommandResult> {
 
   @CommandLine.Parameters(
       index = "0",
-      description = "Events source. It can be a file path or resource URI",
+      description = {"Event source file or resource URI", StreamxHelp.STDIN_DEFAULT},
       arity = "0..1"
   )
   public String source;

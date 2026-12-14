@@ -898,12 +898,12 @@ public interface MessageProvider {
   @Message(id = 451, value = "DNS checks for '%s' have already passed")
   String domainDnsChecksAlreadyPassed(String domain);
 
-  @Message(id = 452, value = "DNS check requested for '%s'")
-  String domainDnsCheckRequested(String domain);
+  @Message(id = 452, value = "Domain verification requested for '%s'")
+  String domainVerificationRequested(String domain);
 
   @Message(id = 453, value = "Check progress with 'streamx project domains get %s', or rerun "
       + "DNS checks with --wait.")
-  String domainDnsCheckNextStep(String domain);
+  String domainVerificationNextStep(String domain);
 
   @Message(id = 454, value = "Waiting for DNS checks for '%s'...")
   String domainDnsCheckWaiting(String domain);
@@ -918,8 +918,8 @@ public interface MessageProvider {
   String domainDnsChecksFailed(String domain, String reason);
 
   @Message(id = 458, value = "Stopped waiting after %2$s. Run 'streamx project domains get %1$s' "
-      + "to check DNS check results.")
-  String domainDnsCheckWaitTimedOut(String domain, String timeout);
+      + "to see the current verification status.")
+  String domainVerificationWaitTimedOut(String domain, String timeout);
 
   @Message(id = 459, value = "DNS checks pending: %s")
   String domainDnsChecksPending(String reason);
@@ -988,7 +988,7 @@ public interface MessageProvider {
 
   @Message(id = 489, value = "DNS checks failed. Check the required DNS records with "
       + "'streamx project domains get %1$s', then run "
-      + "'streamx project domains check %1$s --wait'.")
+      + "'streamx project domains verify %1$s --wait'.")
   String domainDnsChecksRetry(String domain);
 
   @Message(id = 490, value = "Checking DNS records for '%s'.")
@@ -1057,4 +1057,20 @@ public interface MessageProvider {
   @Message(id = 511,
       value = "Only an organization editor or owner can access domain setup details.")
   String domainSetupRequiresEditor();
+
+  @Message(id = 512, value = "Expected id=domain, for example shop=shop.example.com. Got '%s'.")
+  String invalidDomainEntry(String entry);
+
+  @Message(id = 513, value = "Domain ID '%s' was specified more than once.")
+  String duplicateDomainId(String id);
+
+  @Message(id = 519, value = "You need editor or owner access to change domains in project '%s'.")
+  String domainEditDenied(String project);
+
+  @Message(id = 520,
+      value = "You do not have permission to request domain verification in project '%s'.")
+  String domainVerificationDenied(String project);
+
+  @Message(id = 522, value = "You do not have permission to create projects in organization '%s'.")
+  String projectCreationDenied(String org);
 }

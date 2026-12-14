@@ -4,6 +4,7 @@ import static com.streamx.cli.i18n.MessageProvider.msg;
 
 import com.streamx.cli.framework.AbstractCommand;
 import com.streamx.cli.framework.CommandResult;
+import com.streamx.cli.framework.StreamxHelp;
 import com.streamx.cli.framework.TextTable;
 import com.streamx.cli.platform.OrgIdCompletionCandidates;
 import com.streamx.cli.platform.OrganizationInvitationsApi;
@@ -24,7 +25,7 @@ public class ListCommand extends AbstractCommand<List<Invitation>> {
   @CommandLine.Option(
       names = "--org",
       paramLabel = "<orgId>",
-      description = "Organization ID (defaults to the current organization)",
+      description = {"Organization ID", StreamxHelp.ORG_DEFAULT, StreamxHelp.ORG_ENV},
       completionCandidates = OrgIdCompletionCandidates.class
   )
   public String orgId;

@@ -122,7 +122,9 @@ public class StubDomainsServer implements AutoCloseable {
     String method = exchange.getRequestMethod();
     String path = exchange.getRequestURI().getPath();
     String body = new String(readBody(exchange), StandardCharsets.UTF_8);
-    boolean setupEndpoint = path.endsWith("/dns-records") || path.endsWith("/status");
+    boolean setupEndpoint = path.endsWith("/dns-records") || path.endsWith("/status")
+        || path.endsWith("/verify") || path.endsWith("/domains") && !"GET".equals(method)
+        || "DELETE".equals(method) && path.contains("/domains/");
     if ("true".equalsIgnoreCase(exchange.getRequestHeaders().getFirst("X-Permission-Check"))) {
       respond(exchange, setupEndpoint && !setupAllowed ? 404 : 204, "");
       return;

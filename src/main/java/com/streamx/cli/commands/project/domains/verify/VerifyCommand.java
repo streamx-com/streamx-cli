@@ -1,4 +1,4 @@
-package com.streamx.cli.commands.project.domains.check;
+package com.streamx.cli.commands.project.domains.verify;
 
 import static com.streamx.cli.i18n.MessageProvider.msg;
 
@@ -19,8 +19,8 @@ import java.util.Objects;
 import picocli.CommandLine;
 
 @CommandLine.Command(
-    name = "check",
-    header = "Check the required DNS records",
+    name = "verify",
+    header = "Request domain verification",
     description = {
         "Restart pending or failed DNS checks. Checks that already passed are not restarted. "
             + "With --wait, exits with code 1 if the DNS checks fail or waiting times out."
@@ -28,11 +28,11 @@ import picocli.CommandLine;
     footer = {
         "",
         "Examples:",
-        "  streamx project domains check shop.example.com",
-        "  streamx project domains check shop.example.com --wait --timeout 10m"
+        "  streamx project domains verify shop.example.com",
+        "  streamx project domains verify shop.example.com --wait --wait-timeout 10m"
     }
 )
-public class CheckCommand extends AbstractCommand<ProjectDomainView> {
+public class VerifyCommand extends AbstractCommand<ProjectDomainView> {
 
   private static final Duration POLL_INTERVAL = Duration.ofSeconds(10);
 
@@ -54,17 +54,17 @@ public class CheckCommand extends AbstractCommand<ProjectDomainView> {
   public boolean wait;
 
   @CommandLine.Option(
-      names = "--timeout",
+      names = "--wait-timeout",
       paramLabel = "<duration>",
       defaultValue = "1h",
       converter = DurationConverter.class,
-      description = "Maximum wait with --wait, such as 10m or 1h (default: ${DEFAULT-VALUE})"
+      description = "Maximum wait with --wait, such as 10m or 1h"
   )
-  public Duration timeout;
+  public Duration waitTimeout;
 
   @Override
   public String getTextOutput(CommandResult<ProjectDomainView> result) {
-    return result.getData() == null ? "" : DomainsSupport.formatDomainDetails(result.getData());
+    return DomainsSupport.formatDomainDetails(result.getData());
   }
 
   @Override
@@ -83,11 +83,11 @@ public class CheckCommand extends AbstractCommand<ProjectDomainView> {
         System.err.println(msg.domainDnsChecksAlreadyPassed(domain));
         return new CommandResult<>(before);
       }
-      api.checkDomainDns(context.org(), context.project(), domain);
-      System.err.println(msg.domainDnsCheckRequested(domain));
+      ProjectDomainView requested = api.verifyDomain(context.org(), context.project(), domain);
+      System.err.println(msg.domainVerificationRequested(domain));
       if (!wait) {
-        System.err.println(msg.domainDnsCheckNextStep(domain));
-        return new CommandResult<>(null);
+        System.err.println(msg.domainVerificationNextStep(domain));
+        return new CommandResult<>(requested);
       }
       return awaitResult(api, context, domain, before.lastCheckedAt());
     }
@@ -99,7 +99,7 @@ public class CheckCommand extends AbstractCommand<ProjectDomainView> {
       String domain,
       String checkedBefore
   ) {
-    Instant deadline = Instant.now().plus(timeout);
+    Instant deadline = Instant.now().plus(waitTimeout);
     Duration interval = DomainsSupport.resolvePollInterval(POLL_INTERVAL);
     // The request restarts the DNS check window, so the requested check ends PENDING or
     // VERIFIED. FAILED only counts after that, never from the previous window: a scheduled check
@@ -129,13 +129,9 @@ public class CheckCommand extends AbstractCommand<ProjectDomainView> {
           reported = progress;
         }
       }
-      Duration left = Duration.between(Instant.now(), deadline);
-      if (!left.isNegative() && !left.isZero()) {
-        DomainsSupport.sleep(left.compareTo(interval) < 0 ? left : interval);
-      }
-      if (!Instant.now().isBefore(deadline)) {
+      if (!DomainsSupport.waitForNextPoll(interval, deadline)) {
         return getFailureResult(current,
-            msg.domainDnsCheckWaitTimedOut(domain, DurationConverter.format(timeout)));
+            msg.domainVerificationWaitTimedOut(domain, DurationConverter.format(waitTimeout)));
       }
     }
   }

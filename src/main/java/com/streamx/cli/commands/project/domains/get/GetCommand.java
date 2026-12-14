@@ -20,24 +20,27 @@ import com.streamx.cli.platform.ProjectDomainsApi;
 import com.streamx.cli.platform.generated.model.DomainStatus.DnsChecksEnum;
 import com.streamx.cli.platform.generated.model.DomainStatusRecordsInner.StatusEnum;
 import java.time.Duration;
+import java.time.Instant;
 import picocli.CommandLine;
 
 @CommandLine.Command(
     name = "get",
-    header = "Show a domain's verification status",
+    header = "Show DNS verification and TLS certificate status",
     description = {
         "Editors and owners can also see required DNS records and TLS certificate readiness. "
-            + "Incomplete setup succeeds unless --fail-on-incomplete-setup is set. "
-            + "Use --watch to keep checking until setup is complete."
+            + "By default, the command succeeds even if the domain is not ready. "
+            + "With --wait, the command exits with code 1 on timeout."
     },
     footer = {
         "",
         "Examples:",
         "  streamx project domains get shop.example.com",
-        "  streamx project domains get shop.example.com --watch --interval 30s"
+        "  streamx project domains get shop.example.com --wait --wait-timeout 10m"
     }
 )
 public class GetCommand extends AbstractCommand<DomainStatusView> {
+
+  private static final Duration POLL_INTERVAL = Duration.ofSeconds(5);
 
   @CommandLine.Parameters(
       index = "0",
@@ -51,37 +54,42 @@ public class GetCommand extends AbstractCommand<DomainStatusView> {
   ProjectScopedOptions scope;
 
   @CommandLine.Option(
-      names = "--watch",
-      description = "Repeat checks until domain setup is complete. Press Ctrl+C to stop."
+      names = "--wait",
+      description = "Check every 5 seconds until DNS checks pass and the TLS certificate is ready"
   )
-  public boolean watch;
+  public boolean wait;
 
   @CommandLine.Option(
-      names = "--fail-on-incomplete-setup",
-      description = "Exit with code 1 if DNS checks or the TLS certificate are not ready"
-  )
-  public boolean failOnIncompleteSetup;
-
-  @CommandLine.Option(
-      names = "--interval",
+      names = "--wait-timeout",
       paramLabel = "<duration>",
-      defaultValue = "10s",
+      defaultValue = "1h",
       converter = DurationConverter.class,
-      description = "How often --watch checks, such as 10s or 1m (default: ${DEFAULT-VALUE})"
+      description = "Maximum wait with --wait, such as 10m or 1h"
   )
-  public Duration interval;
+  public Duration waitTimeout;
+
+  @CommandLine.Option(
+      names = "--fail-if-not-ready",
+      description = "Exit with code 1 unless DNS checks pass and the TLS certificate is ready"
+  )
+  public boolean failIfNotReady;
 
   @Override
   public String getTextOutput(CommandResult<DomainStatusView> result) {
     DomainStatusView status = result.getData();
-    String summary = new DetailsView()
+    DetailsView summary = new DetailsView()
         .row("Domain ID", status.id())
         .row("Domain name", status.domain())
         .row("DNS checks", DomainsSupport.describeDnsChecks(status.dnsChecks()))
-        .row("TLS certificate", status.tlsCertificate() == null ? null
-            : DomainsSupport.describeTlsCertificate(status.tlsCertificate()))
-        .row("Last checked", status.checkedAt())
-        .render();
+        .row("Details", DomainsSupport.describeDnsCheckReason(status.failureReason()))
+        .row("Attempts", status.attempts() == null ? null : status.attempts().toString())
+        .row("Last DNS check", status.lastCheckedAt())
+        .row("Next DNS check", status.nextCheckAt())
+        .row("Verified at", status.verifiedAt());
+    if (status.tlsCertificate() != null) {
+      summary.row("TLS certificate", DomainsSupport.describeTlsCertificate(status.tlsCertificate()))
+          .row("Live check at", status.checkedAt());
+    }
     TextList records = new TextList();
     for (DnsRecordCheckView record : status.records()) {
       DetailsView details = new DetailsView()
@@ -96,8 +104,8 @@ public class GetCommand extends AbstractCommand<DomainStatusView> {
       records.item(recordTitle(record), details);
     }
     String recordList = records.render();
-    return recordList.isEmpty() ? summary
-        : summary + System.lineSeparator().repeat(2) + recordList;
+    return recordList.isEmpty() ? summary.render()
+        : summary.render() + System.lineSeparator().repeat(2) + recordList;
   }
 
   @Override
@@ -111,12 +119,13 @@ public class GetCommand extends AbstractCommand<DomainStatusView> {
           DomainsSupport.normalizeDomain(idOrDomain), context.project());
       String domain = configured.domain();
       if (!api.canReadSetup(context.org(), context.project(), domain)) {
-        if (watch || failOnIncompleteSetup) {
+        if (wait || failIfNotReady) {
           throw new CliException(msg.domainSetupRequiresEditor());
         }
         return new CommandResult<>(DomainStatusView.fromSavedStatus(configured));
       }
-      Duration pause = DomainsSupport.resolvePollInterval(interval);
+      Instant deadline = Instant.now().plus(waitTimeout);
+      Duration interval = DomainsSupport.resolvePollInterval(POLL_INTERVAL);
 
       while (true) {
         DomainStatusView status = api.status(context.org(), context.project(), configured);
@@ -126,8 +135,8 @@ public class GetCommand extends AbstractCommand<DomainStatusView> {
           System.err.println(msg.domainTlsCertificateReady(domain));
           return result;
         }
-        if (!watch) {
-          if (failOnIncompleteSetup) {
+        if (!wait) {
+          if (failIfNotReady) {
             result.setError(new CliException(nextStep(status)));
           }
           return result;
@@ -137,7 +146,13 @@ public class GetCommand extends AbstractCommand<DomainStatusView> {
         System.err.println(getTextOutput(result));
         System.err.println();
 
-        DomainsSupport.sleep(pause);
+        if (!DomainsSupport.waitForNextPoll(interval, deadline)) {
+          result.setError(new CliException(
+              msg.domainVerificationWaitTimedOut(domain, DurationConverter.format(waitTimeout))));
+          return result;
+        }
+        configured = DomainsSupport.requireDomain(
+            api.list(context.org(), context.project()), domain, context.project());
       }
     }
   }

@@ -7,19 +7,18 @@ import com.streamx.cli.commands.project.domains.DomainsSupport;
 import com.streamx.cli.framework.AbstractCommand;
 import com.streamx.cli.framework.CommandResult;
 import com.streamx.cli.framework.DetailsView;
+import com.streamx.cli.platform.DnsRecordView;
 import com.streamx.cli.platform.PlatformClients;
 import com.streamx.cli.platform.PlatformContext;
-import com.streamx.cli.platform.ProjectDomainView;
 import com.streamx.cli.platform.ProjectDomainsApi;
-import java.util.List;
-import java.util.stream.Collectors;
+import com.streamx.cli.platform.generated.model.ProjectDomainDnsRecords;
 import picocli.CommandLine;
 
 @CommandLine.Command(
     name = "add",
     header = "Stage a custom domain for a project"
 )
-public class AddCommand extends AbstractCommand<List<ProjectDomainView>> {
+public class AddCommand extends AbstractCommand<ProjectDomainDnsRecords> {
 
   @CommandLine.Parameters(
       index = "0",
@@ -41,29 +40,26 @@ public class AddCommand extends AbstractCommand<List<ProjectDomainView>> {
   ProjectScopedOptions scope;
 
   @Override
-  public String getTextOutput(CommandResult<List<ProjectDomainView>> result) {
-    if (result.getData().isEmpty()) {
-      return "";
-    }
-    String separator = System.lineSeparator().repeat(2);
-    return result.getData().stream()
-        .map(domain -> new DetailsView()
-            .row("Domain ID", domain.id())
-            .row("Domain name", domain.domain())
-            .render() + separator + DomainsSupport.formatDnsRecordsTable(domain.dnsRecords()))
-        .collect(Collectors.joining(separator));
+  public String getTextOutput(CommandResult<ProjectDomainDnsRecords> result) {
+    ProjectDomainDnsRecords domain = result.getData();
+    return new DetailsView()
+        .row("Domain ID", domain.getId())
+        .row("Domain name", domain.getDomain())
+        .render() + System.lineSeparator().repeat(2)
+        + DomainsSupport.formatDnsRecordsTable(domain.getDnsRecords().stream()
+            .map(DnsRecordView::from).toList());
   }
 
   @Override
-  public CommandResult<List<ProjectDomainView>> runCommand() {
+  public CommandResult<ProjectDomainDnsRecords> runCommand() {
     PlatformContext.OrgProject context =
         PlatformContext.orgAndProject(scope.orgId, scope.projectId);
     String domain = DomainsSupport.normalizeDomain(domainName);
     try (PlatformClients client = PlatformClients.fromConfig()) {
       ProjectDomainsApi api = new ProjectDomainsApi(client);
-      ProjectDomainView added = api.add(context.org(), context.project(), id, domain);
+      ProjectDomainDnsRecords added = api.add(context.org(), context.project(), id, domain);
       System.err.println(msg.domainAdded(domain, context.project()));
-      return new CommandResult<>(List.of(added));
+      return new CommandResult<>(added);
     }
   }
 }

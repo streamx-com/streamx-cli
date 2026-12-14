@@ -96,7 +96,7 @@ class CompletionCommandIT extends CliBaseIT {
       assertThat(result.stdout()).contains("__complete-domains")
           .contains("_streamx_completion_value --org")
           .contains("_streamx_completion_value --project");
-      // Get, remove, check and get-zone-file accept existing domains.
+      // Get, remove, verify and get-zone-file accept existing domains.
       assertThat(result.stdout().split("__complete-domains", -1)).hasSize(5);
     }
   }

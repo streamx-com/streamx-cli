@@ -7,15 +7,18 @@ import com.streamx.cli.framework.DetailsView;
 import com.streamx.cli.framework.TextTable;
 import com.streamx.cli.platform.DnsRecordView;
 import com.streamx.cli.platform.ProjectDomainView;
-import com.streamx.cli.platform.generated.model.CheckDomainDns200Response.StateEnum;
 import com.streamx.cli.platform.generated.model.DomainStatus.DnsChecksEnum;
 import com.streamx.cli.platform.generated.model.DomainStatus.TlsCertificateEnum;
 import com.streamx.cli.platform.generated.model.DomainStatusRecordsInner.StatusEnum;
 import com.streamx.cli.platform.generated.model.ProjectDomainDnsRecordsDnsRecordsInner.TypeEnum;
+import com.streamx.cli.platform.generated.model.VerifyDomain200Response.StateEnum;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.Arrays;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
 import java.util.stream.Collectors;
 
@@ -30,6 +33,21 @@ public final class DomainsSupport {
 
   public static String normalizeDomain(String domain) {
     return domain.trim().toLowerCase(Locale.ROOT);
+  }
+
+  public static Map<String, String> parseDomains(List<String> entries) {
+    Map<String, String> domains = new LinkedHashMap<>();
+    for (String entry : entries) {
+      String[] parts = entry.split("=", -1);
+      if (parts.length != 2 || parts[0].isBlank() || parts[1].isBlank()) {
+        throw new CliException(msg.invalidDomainEntry(entry));
+      }
+      String id = parts[0].trim();
+      if (domains.putIfAbsent(id, normalizeDomain(parts[1])) != null) {
+        throw new CliException(msg.duplicateDomainId(id));
+      }
+    }
+    return domains;
   }
 
   /** Finds a domain by its normalized ID or domain name. */
@@ -55,9 +73,14 @@ public final class DomainsSupport {
         ? standard : Duration.ofMillis(Long.parseLong(interval.trim()));
   }
 
-  public static void sleep(Duration duration) {
+  public static boolean waitForNextPoll(Duration interval, Instant deadline) {
+    Duration remaining = Duration.between(Instant.now(), deadline);
+    if (!remaining.isPositive()) {
+      return false;
+    }
     try {
-      Thread.sleep(duration.toMillis());
+      Thread.sleep(remaining.compareTo(interval) < 0 ? remaining : interval);
+      return Instant.now().isBefore(deadline);
     } catch (InterruptedException e) {
       Thread.currentThread().interrupt();
       throw new CliException(msg.domainsWaitInterrupted(), e);
