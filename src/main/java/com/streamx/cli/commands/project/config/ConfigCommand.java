@@ -14,7 +14,8 @@ import picocli.CommandLine;
 )
 public class ConfigCommand extends AbstractCommandGroup {
 
-  @CommandLine.Command(name = "show", header = "Show project configuration")
+  @CommandLine.Command(name = "show", header = "Show project configuration",
+      description = "Shows the live configuration unless you specify --desired.")
   public static class Show extends ConfigRequestCommand<CloudConfigSpec> {
 
     @CommandLine.ArgGroup
@@ -22,7 +23,7 @@ public class ConfigCommand extends AbstractCommandGroup {
 
     static class ConfigView {
 
-      @CommandLine.Option(names = "--live", description = "Show live configuration (default)")
+      @CommandLine.Option(names = "--live", description = "Show live configuration")
       boolean live;
 
       @CommandLine.Option(names = "--desired", description = "Show desired configuration")

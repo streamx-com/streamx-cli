@@ -181,6 +181,21 @@ class ContextCommandIT extends CliBaseIT {
   }
 
   @Test
+  void contextFlagOverridesEnvironmentAndEnvironmentOverridesSavedContext() throws Exception {
+    exec("context", "create", "preview").assertSuccess();
+    exec("context", "create", "saved").assertSuccess();
+    setEnv("STREAMX_CONTEXT", "preview");
+    try {
+      assertThat(exec("context", "current").stdout().strip()).isEqualTo("preview");
+      assertThat(exec("context", "current", "--context", "default").stdout().strip())
+          .isEqualTo("default");
+    } finally {
+      clearEnv("STREAMX_CONTEXT");
+    }
+    assertThat(exec("context", "current").stdout().strip()).isEqualTo("saved");
+  }
+
+  @Test
   void globalFlagsWorkAtAnyPosition() throws Exception {
     exec("context", "create", "prod").assertSuccess();
     // Point the pointer away from prod so each flag position must actually override it.
