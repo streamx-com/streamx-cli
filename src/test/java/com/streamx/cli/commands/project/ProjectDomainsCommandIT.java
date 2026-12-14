@@ -5,6 +5,7 @@ import static com.streamx.cli.commands.project.StubDomainsServer.list;
 import static com.streamx.cli.i18n.MessageProvider.msg;
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.streamx.cli.commands.project.domains.DomainsSupport;
 import com.streamx.cli.platform.AccessTokens;
 import com.streamx.cli.platform.PlatformConfig;
@@ -28,7 +29,7 @@ class ProjectDomainsCommandIT extends CliBaseIT {
       "/api/v1/organizations/" + ORG + "/projects/" + PROJECT + "/domains";
   private static final String GET = "GET " + DOMAINS_PATH;
   private static final String SHOP_RECORDS = GET + "/shop.example.com/dns-records";
-  private static final String PUT = "PUT " + DOMAINS_PATH;
+  private static final String ADD = "POST " + DOMAINS_PATH;
   private static final String DIFF =
       "POST " + DOMAINS_PATH.replace("/domains", "/config/changes/filter");
   private static final String DELETE = "DELETE " + DOMAINS_PATH;
@@ -189,9 +190,12 @@ class ProjectDomainsCommandIT extends CliBaseIT {
     ProcessResult result = domains("add", "blog", " Blog.Example.com ");
 
     result.assertSuccess();
-    assertThat(platform.getRequests()).containsExactly(PUT + "/blog");
-    assertThat(platform.getRequestBodies().getFirst())
-        .isEqualTo("{\"domain\":\"blog.example.com\"}");
+    assertThat(platform.getRequests()).containsExactly(ADD);
+    ObjectMapper mapper = new ObjectMapper();
+    assertThat(mapper.readTree(platform.getRequestBodies().getFirst()))
+        .isEqualTo(mapper.readTree("""
+            {"id":"blog","domain":"blog.example.com"}
+            """));
     assertThat(result.stdout())
         .containsPattern("Domain ID\\s+= blog")
         .containsPattern("Domain name\\s+= blog\\.example\\.com")
@@ -206,7 +210,7 @@ class ProjectDomainsCommandIT extends CliBaseIT {
     ProcessResult result = domains("add", "news", "blog.example.com");
 
     result.assertSuccess();
-    assertThat(platform.getRequests()).containsExactly(PUT + "/news");
+    assertThat(platform.getRequests()).containsExactly(ADD);
     assertThat(result.stderr()).contains(msg.domainAdded("blog.example.com", PROJECT));
   }
 
@@ -243,7 +247,7 @@ class ProjectDomainsCommandIT extends CliBaseIT {
 
     result.assertExitCode(1);
     assertThat(result.stderr()).contains("Domain ID is already in use");
-    assertThat(platform.getRequests()).containsExactly(PUT + "/shop");
+    assertThat(platform.getRequests()).containsExactly(ADD);
   }
 
   @Test
@@ -251,13 +255,13 @@ class ProjectDomainsCommandIT extends CliBaseIT {
     ProcessResult result = domains("add", "shop", "shop.example.com");
 
     result.assertSuccess();
-    assertThat(platform.getRequests()).containsExactly(PUT + "/shop");
+    assertThat(platform.getRequests()).containsExactly(ADD);
     assertThat(result.stdout()).contains("shop.example.com");
   }
 
   @Test
   void shouldNameTheRejectedDomain() throws Exception {
-    platform.failPutsWith(400, """
+    platform.failAddsWith(400, """
         {"errorCode":400,"errorMessage":"Validation failed","violations":[
           {"field":"domains[blog]","message":"Domain name is too long (at most 231 characters)"}]}
         """);
@@ -276,7 +280,7 @@ class ProjectDomainsCommandIT extends CliBaseIT {
     completion.assertSuccess();
     assertThat(completion.stdout()).contains("blog.example.com");
     domains("remove", "blog.example.com").assertSuccess();
-    assertThat(platform.getRequests()).containsExactly(PUT + "/blog", DIFF, DIFF, GET,
+    assertThat(platform.getRequests()).containsExactly(ADD, DIFF, DIFF, GET,
         DELETE + "/blog");
   }
 
@@ -472,7 +476,7 @@ class ProjectDomainsCommandIT extends CliBaseIT {
 
   @Test
   void shouldNotRequestDnsCheckForPassedDomain() throws Exception {
-    ProcessResult result = domains("recheck", "www.example.com");
+    ProcessResult result = domains("check", "www.example.com");
 
     result.assertSuccess();
     assertThat(platform.getRequests()).containsExactly(GET);
@@ -482,7 +486,7 @@ class ProjectDomainsCommandIT extends CliBaseIT {
 
   @Test
   void shouldRequestDnsCheckWithoutWaiting() throws Exception {
-    ProcessResult result = domains("recheck", "shop.example.com");
+    ProcessResult result = domains("check", "shop.example.com");
 
     result.assertSuccess();
     assertThat(platform.getRequests())
@@ -492,7 +496,7 @@ class ProjectDomainsCommandIT extends CliBaseIT {
 
   @Test
   void shouldRequestDnsCheckById() throws Exception {
-    ProcessResult result = domains("recheck", "shop");
+    ProcessResult result = domains("check", "shop");
 
     result.assertSuccess();
     assertThat(platform.getRequests())
@@ -512,7 +516,7 @@ class ProjectDomainsCommandIT extends CliBaseIT {
             "2026-10-29T08:00:30Z")),
         list(domain("shop.example.com", "VERIFIED", null, "2026-10-29T08:01:00Z")));
 
-    ProcessResult result = domains("recheck", "shop.example.com", "--wait");
+    ProcessResult result = domains("check", "shop.example.com", "--wait");
 
     result.assertSuccess();
     assertThat(result.stdout()).containsPattern("DNS checks\\s+= DNS checks passed");
@@ -531,7 +535,7 @@ class ProjectDomainsCommandIT extends CliBaseIT {
         list(domain("shop.example.com", "FAILED", "DNS_CHECK_WINDOW_EXPIRED",
             "2026-10-29T09:00:00Z")));
 
-    ProcessResult result = domains("recheck", "shop.example.com", "--wait");
+    ProcessResult result = domains("check", "shop.example.com", "--wait");
 
     result.assertExitCode(1);
     assertThat(result.stdout()).containsPattern("DNS checks\\s+= DNS checks timed out");
@@ -550,7 +554,7 @@ class ProjectDomainsCommandIT extends CliBaseIT {
             "2026-10-29T08:00:20Z")),
         list(domain("shop.example.com", "VERIFIED", null, "2026-10-29T08:00:40Z")));
 
-    ProcessResult result = domains("recheck", "shop.example.com", "--wait");
+    ProcessResult result = domains("check", "shop.example.com", "--wait");
 
     result.assertSuccess();
     assertThat(result.stderr()).contains(msg.domainDnsChecksPassed("shop.example.com"));
@@ -558,7 +562,7 @@ class ProjectDomainsCommandIT extends CliBaseIT {
 
   @Test
   void shouldStopWaitingAtTheTimeout() throws Exception {
-    ProcessResult result = domains("recheck", "shop.example.com", "--wait", "--timeout", "1s");
+    ProcessResult result = domains("check", "shop.example.com", "--wait", "--timeout", "1s");
 
     result.assertExitCode(1);
     assertThat(result.stderr())
@@ -569,7 +573,7 @@ class ProjectDomainsCommandIT extends CliBaseIT {
   void shouldStopWaitingWhenTheDomainIsRemoved() throws Exception {
     platform.queueLists(list(SHOP_PENDING), list(WWW_VERIFIED));
 
-    ProcessResult result = domains("recheck", "shop.example.com", "--wait");
+    ProcessResult result = domains("check", "shop.example.com", "--wait");
 
     result.assertExitCode(1);
     assertThat(result.stderr())
@@ -579,7 +583,7 @@ class ProjectDomainsCommandIT extends CliBaseIT {
   @Test
   void shouldRejectInvalidTimeout() throws Exception {
     ProcessResult result = domains(
-        "recheck", "shop.example.com", "--wait", "--timeout", "PT1H");
+        "check", "shop.example.com", "--wait", "--timeout", "PT1H");
 
     result.assertExitCode(2);
     assertThat(result.stderr()).contains(msg.invalidDuration("PT1H"));
@@ -717,7 +721,7 @@ class ProjectDomainsCommandIT extends CliBaseIT {
         list(domain("shop.example.com", "PENDING", null, "2026-10-29T08:00:30Z")),
         list(domain("shop.example.com", "VERIFIED", null, "2026-10-29T08:01:00Z")));
 
-    ProcessResult result = domains("recheck", "shop.example.com", "--wait");
+    ProcessResult result = domains("check", "shop.example.com", "--wait");
 
     result.assertSuccess();
     assertThat(result.stderr())

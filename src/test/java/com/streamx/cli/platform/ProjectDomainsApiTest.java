@@ -17,10 +17,10 @@ class ProjectDomainsApiTest {
     String rejected = ProjectDomainsApi.rejected(List.of(
         new PlatformClients.Violation("domains[blog]", "Duplicate domain"),
         new PlatformClients.Violation(
-            "updateProjectDomains.domainsRequest.domains[shop].<map value>",
+            "validateDomains.domainsRequest.domains[shop].<map value>",
             "Invalid domain name"),
         new PlatformClients.Violation(
-            "updateProjectDomains.domainsRequest.domains<K>[www].<map key>", "must not be null")),
+            "validateDomains.domainsRequest.domains<K>[www].<map key>", "must not be null")),
         DOMAINS);
 
     assertThat(rejected).isEqualTo(

@@ -1,10 +1,10 @@
 package com.streamx.cli.commands.project.domains;
 
 import com.streamx.cli.commands.project.domains.add.AddCommand;
+import com.streamx.cli.commands.project.domains.check.CheckCommand;
 import com.streamx.cli.commands.project.domains.get.GetCommand;
 import com.streamx.cli.commands.project.domains.getzonefile.GetZoneFileCommand;
 import com.streamx.cli.commands.project.domains.list.ListCommand;
-import com.streamx.cli.commands.project.domains.recheck.RecheckCommand;
 import com.streamx.cli.commands.project.domains.remove.RemoveCommand;
 import com.streamx.cli.framework.AbstractCommandGroup;
 import picocli.CommandLine;
@@ -20,15 +20,17 @@ import picocli.CommandLine;
         "",
         "Examples:",
         "  streamx project domains add shop shop.example.com",
-        "  # create the two records it prints at your DNS provider, then:",
-        "  streamx project domains recheck shop.example.com --wait"
+        "  streamx project config changes show",
+        "  streamx project config changes apply",
+        "  # Add the two records printed by 'add' at your DNS provider.",
+        "  streamx project domains check shop.example.com --wait"
     },
     subcommands = {
         ListCommand.class,
         GetCommand.class,
         AddCommand.class,
         RemoveCommand.class,
-        RecheckCommand.class,
+        CheckCommand.class,
         GetZoneFileCommand.class
     }
 )

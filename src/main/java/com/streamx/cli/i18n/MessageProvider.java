@@ -898,7 +898,7 @@ public interface MessageProvider {
   @Message(id = 451, value = "DNS checks for '%s' have already passed")
   String domainDnsChecksAlreadyPassed(String domain);
 
-  @Message(id = 452, value = "DNS recheck requested for '%s'")
+  @Message(id = 452, value = "DNS check requested for '%s'")
   String domainDnsCheckRequested(String domain);
 
   @Message(id = 453, value = "Check progress with 'streamx project domains get %s', or rerun "
@@ -988,7 +988,7 @@ public interface MessageProvider {
 
   @Message(id = 489, value = "DNS checks failed. Check the required DNS records with "
       + "'streamx project domains get %1$s', then run "
-      + "'streamx project domains recheck %1$s --wait'.")
+      + "'streamx project domains check %1$s --wait'.")
   String domainDnsChecksRetry(String domain);
 
   @Message(id = 490, value = "Checking DNS records for '%s'.")

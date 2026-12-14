@@ -22,7 +22,7 @@ public class ProjectDomainsApi {
   private static final int FORBIDDEN = 403;
   private static final int NOT_IMPLEMENTED = 501;
   // Field errors name the entry of the request body by its ID, alone or inside a longer path,
-  // such as updateProjectDomains.domainsRequest.domains[shop].<map value>.
+  // such as domains[shop] or domains<K>[shop].
   private static final Pattern DOMAIN_ID = Pattern.compile("domains(<K>)?\\[([^\\]]+)]");
 
   private final PlatformClients clients;
@@ -72,10 +72,10 @@ public class ProjectDomainsApi {
   }
 
   public ProjectDomainView add(String orgId, String projectId, String id, String domain) {
-    DomainRequest body = new DomainRequest().domain(domain);
+    DomainRequest body = new DomainRequest().id(id).domain(domain);
     try {
       return ProjectDomainView.fromAdded(call(projectId, () -> clients.call(
-          () -> api.addProjectDomain(id, orgId, projectId, body, null, null),
+          () -> api.addProjectDomain(orgId, projectId, body, null, null),
           ProjectDomainDnsRecords.class)));
     } catch (PlatformClients.RequestFailedException e) {
       if (e.status() == BAD_REQUEST && !e.violations().isEmpty()) {

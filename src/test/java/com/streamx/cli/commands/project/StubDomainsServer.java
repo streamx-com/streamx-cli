@@ -30,7 +30,7 @@ public class StubDomainsServer implements AutoCloseable {
 
   private final Map<String, String> staged = new LinkedHashMap<>();
   private int forcedStatus;
-  private int forcedPutStatus;
+  private int forcedAddStatus;
   private String forcedBody = "";
   private boolean setupAllowed = true;
 
@@ -81,8 +81,8 @@ public class StubDomainsServer implements AutoCloseable {
     this.forcedBody = body;
   }
 
-  public synchronized void failPutsWith(int status, String body) {
-    this.forcedPutStatus = status;
+  public synchronized void failAddsWith(int status, String body) {
+    this.forcedAddStatus = status;
     this.forcedBody = body;
   }
 
@@ -132,8 +132,6 @@ public class StubDomainsServer implements AutoCloseable {
 
     if (forcedStatus != 0) {
       respond(exchange, forcedStatus, forcedBody);
-    } else if (forcedPutStatus != 0 && "PUT".equals(method)) {
-      respond(exchange, forcedPutStatus, forcedBody);
     } else if (setupEndpoint && !setupAllowed) {
       respond(exchange, 404, "");
     } else if (path.endsWith("/dns-records")) {
@@ -176,8 +174,12 @@ public class StubDomainsServer implements AutoCloseable {
     } else if (path.endsWith("/config/changes/filter")) {
       respond(exchange, 200,
           MAPPER.writeValueAsString(Map.of("staged", Map.of("domains", staged))));
-    } else if ("PUT".equals(method)) {
-      String id = path.substring(path.lastIndexOf('/') + 1);
+    } else if ("POST".equals(method) && path.endsWith("/domains")) {
+      if (forcedAddStatus != 0) {
+        respond(exchange, forcedAddStatus, forcedBody);
+        return;
+      }
+      String id = field(body, "id");
       String host = field(body, "domain");
       if (staged.containsKey(id) && !host.equals(staged.get(id))) {
         respond(exchange, 400, "{\"errorMessage\":\"Domain ID is already in use\"}");
