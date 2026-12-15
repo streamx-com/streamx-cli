@@ -28,7 +28,8 @@ import picocli.CommandLine;
     name = "get",
     header = "Show DNS verification and TLS certificate status",
     description = {
-        "Editors and owners can also see required DNS records and TLS certificate readiness. "
+        "Users with Editor and Owners roles can also see required DNS records "
+            + "and TLS certificate readiness. "
             + "By default, the command succeeds even if the domain is not ready. "
             + "With --wait, the command exits with code 1 on timeout."
     },
@@ -77,15 +78,7 @@ public class GetCommand extends AbstractCommand<DomainStatusView> {
   @Override
   public String getTextOutput(CommandResult<DomainStatusView> result) {
     DomainStatusView status = result.getData();
-    DetailsView summary = new DetailsView()
-        .row("Domain ID", status.id())
-        .row("Domain name", status.domain())
-        .row("DNS checks", DomainsSupport.describeDnsChecks(status.dnsChecks()))
-        .row("Details", DomainsSupport.describeDnsCheckReason(status.failureReason()))
-        .row("Attempts", status.attempts() == null ? null : status.attempts().toString())
-        .row("Last checked", status.lastCheckedAt())
-        .row("Next check", status.nextCheckAt())
-        .row("Verified at", status.verifiedAt());
+    DetailsView summary = DomainsSupport.domainDetails(status);
     if (status.tlsCertificate() != null) {
       summary.row("TLS certificate", DomainsSupport.describeTlsCertificate(status.tlsCertificate()))
           .row("Live check at", status.checkedAt());

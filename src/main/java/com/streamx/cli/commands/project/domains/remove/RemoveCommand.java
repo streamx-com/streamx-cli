@@ -7,6 +7,7 @@ import com.streamx.cli.commands.project.domains.DomainsSupport;
 import com.streamx.cli.framework.AbstractSilentCommand;
 import com.streamx.cli.framework.CommandResult;
 import com.streamx.cli.framework.DeleteConfirmation;
+import com.streamx.cli.i18n.MessageProvider;
 import com.streamx.cli.platform.PlatformClients;
 import com.streamx.cli.platform.PlatformContext;
 import com.streamx.cli.platform.ProjectDomainsApi;
@@ -19,8 +20,12 @@ import picocli.CommandLine;
 @CommandLine.Command(
     name = "remove",
     header = "Remove a custom domain from a project",
-    description = "Stage removal by domain ID or domain name. You can also remove a domain "
-        + "that was staged for addition but has not been published.",
+    description = {
+        "Specify a domain ID or name.",
+        "",
+        MessageProvider.STAGING_CHANGES_NOTE,
+        MessageProvider.STAGING_CHANGES_HELP
+    },
     footer = {
         "",
         "Examples:",

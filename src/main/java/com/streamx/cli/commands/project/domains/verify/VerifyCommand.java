@@ -62,7 +62,7 @@ public class VerifyCommand extends AbstractCommand<ProjectDomainView> {
 
   @Override
   public String getTextOutput(CommandResult<ProjectDomainView> result) {
-    return DomainsSupport.formatDomainDetails(result.getData());
+    return DomainsSupport.domainDetails(result.getData()).render();
   }
 
   @Override

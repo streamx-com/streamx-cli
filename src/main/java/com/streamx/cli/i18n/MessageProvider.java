@@ -881,8 +881,12 @@ public interface MessageProvider {
   @Message(id = 442, value = "No custom domains configured")
   String domainsListEmpty();
 
+  String STAGING_CHANGES_NOTE = "This command stages the change without applying it.";
+  String STAGING_CHANGES_HELP = "See 'streamx project config changes --help' for next steps.";
+  String STAGING_CHANGES_GUIDANCE = "%n" + STAGING_CHANGES_NOTE + "%n" + STAGING_CHANGES_HELP;
+
   @Message(id = 443, value = "Addition of domain '%s' staged for project '%s'."
-      + " Review with 'streamx project config changes show'.")
+      + STAGING_CHANGES_GUIDANCE)
   String domainAdded(String domain, String projectId);
 
   @Message(id = 446, value = "Removing domain '%s' will stop the project from serving it")
@@ -892,7 +896,7 @@ public interface MessageProvider {
   String domainRemoveConfirmPrompt(String domain);
 
   @Message(id = 448, value = "Removal of domain '%s' staged for project '%s'."
-      + " Review with 'streamx project config changes show'.")
+      + STAGING_CHANGES_GUIDANCE)
   String domainRemoved(String domain, String projectId);
 
   @Message(id = 451, value = "DNS checks for '%s' have already passed")
@@ -954,6 +958,18 @@ public interface MessageProvider {
 
   @Message(id = 469, value = "Could not save the domains. Fix the following errors:%n%s")
   String domainsRejected(String details);
+
+  @Message(id = 524, value = "Domains: %s")
+  String domainsValidationError(String message);
+
+  @Message(id = 525, value = "Domain ID '%s': %s")
+  String domainIdValidationError(String id, String message);
+
+  @Message(id = 526, value = "Domain with ID '%s': %s")
+  String domainByIdValidationError(String id, String message);
+
+  @Message(id = 527, value = "Domain '%s': %s")
+  String domainNameValidationError(String domainName, String message);
 
   @Message(id = 470, value = "Project '%s' was not found, or you do not have access to its "
       + "domains")

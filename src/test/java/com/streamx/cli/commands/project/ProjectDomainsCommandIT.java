@@ -230,8 +230,9 @@ class ProjectDomainsCommandIT extends CliBaseIT {
         .containsPattern("Domain name\\s+= blog\\.example\\.com")
         .contains("_streamx-verification.blog.example.com", "_acme-challenge.blog.example.com")
         .doesNotContain("shop.example.com");
-    assertThat(result.stderr())
-        .contains(msg.domainAdded("blog.example.com", PROJECT));
+    assertThat(result.stderr().lines()).containsSequence(
+        "This command stages the change without applying it.",
+        "See 'streamx project config changes --help' for next steps.");
   }
 
   @Test
@@ -634,7 +635,7 @@ class ProjectDomainsCommandIT extends CliBaseIT {
     assertThat(exec("project", "domains", "list", "--help").stdout())
         .contains("published custom domains", "config changes show");
     assertThat(exec("project", "domains", "remove", "--help").stdout())
-        .contains("staged for addition");
+        .contains("Specify a domain ID or name.", "streamx project config changes --help");
   }
 
   @Test

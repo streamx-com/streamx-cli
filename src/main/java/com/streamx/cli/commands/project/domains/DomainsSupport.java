@@ -6,6 +6,7 @@ import com.streamx.cli.framework.CliException;
 import com.streamx.cli.framework.DetailsView;
 import com.streamx.cli.framework.TextTable;
 import com.streamx.cli.platform.DnsRecordView;
+import com.streamx.cli.platform.DomainStatusView;
 import com.streamx.cli.platform.ProjectDomainView;
 import com.streamx.cli.platform.generated.model.DomainStatus.DnsChecksEnum;
 import com.streamx.cli.platform.generated.model.DomainStatus.TlsCertificateEnum;
@@ -168,17 +169,24 @@ public final class DomainsSupport {
     return describeVerificationState(domain.state());
   }
 
-  public static String formatDomainDetails(ProjectDomainView domain) {
+  public static DetailsView domainDetails(ProjectDomainView domain) {
+    return domainDetails(DomainStatusView.fromSavedStatus(domain), describeDnsCheckState(domain));
+  }
+
+  public static DetailsView domainDetails(DomainStatusView status) {
+    return domainDetails(status, describeDnsChecks(status.dnsChecks()));
+  }
+
+  private static DetailsView domainDetails(DomainStatusView domain, String dnsChecks) {
     return new DetailsView()
         .row("Domain ID", domain.id())
         .row("Domain name", domain.domain())
-        .row("DNS checks", describeDnsCheckState(domain))
+        .row("DNS checks", dnsChecks)
         .row("Details", describeDnsCheckReason(domain.failureReason()))
         .row("Attempts", domain.attempts() == null ? null : domain.attempts().toString())
         .row("Last checked", domain.lastCheckedAt())
         .row("Next check", domain.nextCheckAt())
-        .row("Verified at", domain.verifiedAt())
-        .render();
+        .row("Verified at", domain.verifiedAt());
   }
 
   public static String formatDnsRecordsTable(List<DnsRecordView> records) {
