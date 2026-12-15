@@ -3,14 +3,11 @@ package com.streamx.cli.commands.project.domains.get;
 import static com.streamx.cli.i18n.MessageProvider.msg;
 
 import com.streamx.cli.commands.project.ProjectScopedOptions;
+import com.streamx.cli.commands.project.domains.DomainWaitOptions;
 import com.streamx.cli.commands.project.domains.DomainsSupport;
-import com.streamx.cli.commands.project.domains.DurationConverter;
 import com.streamx.cli.framework.AbstractCommand;
 import com.streamx.cli.framework.CliException;
 import com.streamx.cli.framework.CommandResult;
-import com.streamx.cli.framework.DetailsView;
-import com.streamx.cli.framework.TextList;
-import com.streamx.cli.platform.DnsRecordCheckView;
 import com.streamx.cli.platform.DomainCompletionCandidates;
 import com.streamx.cli.platform.DomainStatusView;
 import com.streamx.cli.platform.PlatformClients;
@@ -18,9 +15,6 @@ import com.streamx.cli.platform.PlatformContext;
 import com.streamx.cli.platform.ProjectDomainView;
 import com.streamx.cli.platform.ProjectDomainsApi;
 import com.streamx.cli.platform.generated.model.DomainStatus.DnsChecksEnum;
-import com.streamx.cli.platform.generated.model.DomainStatusRecordsInner.StatusEnum;
-import java.time.Duration;
-import java.time.Instant;
 import java.util.stream.Collectors;
 import picocli.CommandLine;
 
@@ -54,20 +48,8 @@ public class GetCommand extends AbstractCommand<DomainStatusView> {
   @CommandLine.Mixin
   ProjectScopedOptions scope;
 
-  @CommandLine.Option(
-      names = "--wait",
-      description = "Check every 5 seconds until DNS checks pass and the TLS certificate is ready"
-  )
-  public boolean wait;
-
-  @CommandLine.Option(
-      names = "--wait-timeout",
-      paramLabel = "<duration>",
-      defaultValue = "1h",
-      converter = DurationConverter.class,
-      description = "Maximum wait with --wait, such as 10m or 1h"
-  )
-  public Duration waitTimeout;
+  @CommandLine.Mixin
+  DomainWaitOptions options;
 
   @CommandLine.Option(
       names = "--fail-if-not-ready",
@@ -77,36 +59,7 @@ public class GetCommand extends AbstractCommand<DomainStatusView> {
 
   @Override
   public String getTextOutput(CommandResult<DomainStatusView> result) {
-    return formatStatus(result.getData(), true);
-  }
-
-  private static String formatStatus(DomainStatusView status, boolean includeInstructions) {
-    DetailsView summary = DomainsSupport.domainDetails(status);
-    if (status.tlsCertificate() != null) {
-      summary.row("TLS certificate", DomainsSupport.describeTlsCertificate(status.tlsCertificate()))
-          .row("Live check at", status.checkedAt());
-    }
-    TextList records = new TextList();
-    boolean needsDnsUpdate = false;
-    for (DnsRecordCheckView record : status.records()) {
-      needsDnsUpdate |= record.status() == StatusEnum.DNS_RECORD_MISSING
-          || record.status() == StatusEnum.DNS_RECORD_VALUE_MISMATCH;
-      DetailsView details = new DetailsView()
-          .row("Status", DomainsSupport.describeDnsRecord(record.status()));
-      DomainsSupport.appendDnsRecordDetails(details, record.type(), record.name(),
-          formatExpected(record));
-      if (record.status() == StatusEnum.DNS_RECORD_VALUE_MISMATCH
-          && !record.found().isEmpty()) {
-        details.row("Found value", String.join(", ", record.found()));
-      }
-      records.item(recordTitle(record), details);
-    }
-    String recordList = records.render();
-    if (includeInstructions && needsDnsUpdate) {
-      recordList = DomainsSupport.withDnsInstructions(recordList);
-    }
-    return recordList.isEmpty() ? summary.render()
-        : summary.render() + System.lineSeparator().repeat(2) + recordList;
+    return DomainsSupport.formatStatus(result.getData(), true);
   }
 
   @Override
@@ -120,41 +73,23 @@ public class GetCommand extends AbstractCommand<DomainStatusView> {
           DomainsSupport.normalizeDomain(idOrDomain), context.project());
       String domain = configured.domain();
       if (!api.canReadSetup(context.org(), context.project(), domain)) {
-        if (wait || failIfNotReady) {
+        if (options.wait || failIfNotReady) {
           throw new CliException(msg.domainSetupRequiresEditor());
         }
         return new CommandResult<>(DomainStatusView.fromSavedStatus(configured));
       }
-      Instant deadline = Instant.now().plus(waitTimeout);
-      Duration interval = DomainsSupport.resolvePollInterval();
-
-      while (true) {
-        DomainStatusView status = api.status(context.org(), context.project(), configured);
-        CommandResult<DomainStatusView> result = new CommandResult<>(status);
-
-        if (Boolean.TRUE.equals(status.getReady())) {
-          System.err.println(msg.domainTlsCertificateReady(domain));
-          return result;
-        }
-        if (!wait) {
-          if (failIfNotReady) {
-            result.setError(new CliException(nextStep(status)));
-          }
-          return result;
-        }
-
-        // Earlier rounds are progress: stdout keeps a single result, also for -o json or yaml.
-        System.err.println(formatStatus(status, false));
-        System.err.println();
-
-        if (!DomainsSupport.waitForNextPoll(interval, deadline)) {
-          result.setError(new CliException(
-              msg.domainVerificationWaitTimedOut(domain, DurationConverter.format(waitTimeout))));
-          return result;
-        }
-        configured = DomainsSupport.getByDomainName(
-            api.list(context.org(), context.project()), domain, context.project());
+      if (options.wait) {
+        return options.awaitReady(api, context, configured, options.deadline(),
+            (saved, status) -> status);
       }
+      DomainStatusView status = api.status(context.org(), context.project(), configured);
+      CommandResult<DomainStatusView> result = new CommandResult<>(status);
+      if (Boolean.TRUE.equals(status.getReady())) {
+        System.err.println(msg.domainTlsCertificateReady(domain));
+      } else if (failIfNotReady) {
+        result.setError(new CliException(nextStep(status)));
+      }
+      return result;
     }
   }
 
@@ -179,26 +114,11 @@ public class GetCommand extends AbstractCommand<DomainStatusView> {
       case TLS_CERTIFICATE_INVALID -> msg.domainTlsCertificateInvalid(domain);
       case TLS_CERTIFICATE_READY -> status.records().stream()
           .filter(record -> !record.inPlace())
-          .map(record -> msg.domainRecordProblem(recordTitle(record), record.name(),
+          .map(record -> msg.domainRecordProblem(DomainsSupport.recordTitle(record), record.name(),
               DomainsSupport.describeDnsRecord(record.status())))
           .collect(Collectors.joining(System.lineSeparator()));
       case DNS_CHECKS_NOT_PASSED, TLS_CERTIFICATE_CHECK_FAILED ->
           msg.domainTlsCertificateCheckFailed(domain);
     };
   }
-
-  private static String recordTitle(DnsRecordCheckView record) {
-    if (record.purpose() == null) {
-      return msg.domainRecordTitle();
-    }
-    return switch (record.purpose()) {
-      case OWNERSHIP_VERIFICATION -> msg.domainOwnershipRecordTitle();
-      case ACME_DELEGATION -> msg.domainAcmeRecordTitle();
-    };
-  }
-
-  private static String formatExpected(DnsRecordCheckView record) {
-    return record.expected().isEmpty() ? "-" : String.join(" or ", record.expected());
-  }
-
 }

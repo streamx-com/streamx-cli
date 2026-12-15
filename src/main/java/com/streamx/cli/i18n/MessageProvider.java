@@ -899,8 +899,7 @@ public interface MessageProvider {
   @Message(id = 452, value = "Domain verification requested for '%s'")
   String domainVerificationRequested(String domain);
 
-  @Message(id = 453, value = "Check progress with 'streamx project domains get %s', or rerun "
-      + "DNS checks with --wait.")
+  @Message(id = 453, value = "Check progress with 'streamx project domains get %s'.")
   String domainVerificationNextStep(String domain);
 
   @Message(id = 454, value = "Waiting for DNS checks for '%s'...")

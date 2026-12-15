@@ -3,8 +3,8 @@ package com.streamx.cli.commands.project.domains.verify;
 import static com.streamx.cli.i18n.MessageProvider.msg;
 
 import com.streamx.cli.commands.project.ProjectScopedOptions;
+import com.streamx.cli.commands.project.domains.DomainWaitOptions;
 import com.streamx.cli.commands.project.domains.DomainsSupport;
-import com.streamx.cli.commands.project.domains.DurationConverter;
 import com.streamx.cli.framework.AbstractCommand;
 import com.streamx.cli.framework.CliException;
 import com.streamx.cli.framework.CommandResult;
@@ -45,20 +45,8 @@ public class VerifyCommand extends AbstractCommand<ProjectDomainView> {
   @CommandLine.Mixin
   ProjectScopedOptions scope;
 
-  @CommandLine.Option(
-      names = "--wait",
-      description = "Check every 5 seconds until DNS verification finishes"
-  )
-  public boolean wait;
-
-  @CommandLine.Option(
-      names = "--wait-timeout",
-      paramLabel = "<duration>",
-      defaultValue = "1h",
-      converter = DurationConverter.class,
-      description = "Maximum wait with --wait, such as 10m or 1h"
-  )
-  public Duration waitTimeout;
+  @CommandLine.Mixin
+  DomainWaitOptions options;
 
   @Override
   public String getTextOutput(CommandResult<ProjectDomainView> result) {
@@ -76,14 +64,19 @@ public class VerifyCommand extends AbstractCommand<ProjectDomainView> {
           DomainsSupport.normalizeDomain(idOrDomain),
           context.project());
       String domain = before.domain();
+      if (options.wait && !api.canReadSetup(context.org(), context.project(), domain)) {
+        throw new CliException(msg.domainSetupRequiresEditor());
+      }
       // The existing background lifecycle does not restart checks that have already passed.
       if (before.dnsChecksPassed()) {
         System.err.println(msg.domainDnsChecksAlreadyPassed(domain));
-        return new CommandResult<>(before);
+        return options.wait
+            ? options.awaitReady(api, context, before, options.deadline(), (saved, status) -> saved)
+            : new CommandResult<>(before);
       }
       ProjectDomainView requested = api.verifyDomain(context.org(), context.project(), domain);
       System.err.println(msg.domainVerificationRequested(domain));
-      if (!wait) {
+      if (!options.wait) {
         System.err.println(msg.domainVerificationNextStep(domain));
         return new CommandResult<>(requested);
       }
@@ -97,7 +90,7 @@ public class VerifyCommand extends AbstractCommand<ProjectDomainView> {
       String domain,
       String checkedBefore
   ) {
-    Instant deadline = Instant.now().plus(waitTimeout);
+    Instant deadline = options.deadline();
     Duration interval = DomainsSupport.resolvePollInterval();
     // The request restarts the DNS check window,
     // so the requested check ends PENDING or VERIFIED.
@@ -115,7 +108,7 @@ public class VerifyCommand extends AbstractCommand<ProjectDomainView> {
       boolean newCheck = !Objects.equals(current.lastCheckedAt(), checkedBefore);
       if (newCheck && current.dnsChecksPassed()) {
         System.err.println(msg.domainDnsChecksPassed(domain));
-        return new CommandResult<>(current);
+        return options.awaitReady(api, context, current, deadline, (saved, status) -> saved);
       }
       restarted = restarted || newCheck && !current.failed();
       if (restarted && current.failed()) {
@@ -130,8 +123,7 @@ public class VerifyCommand extends AbstractCommand<ProjectDomainView> {
         }
       }
       if (!DomainsSupport.waitForNextPoll(interval, deadline)) {
-        return getFailureResult(current,
-            msg.domainVerificationWaitTimedOut(domain, DurationConverter.format(waitTimeout)));
+        return getFailureResult(current, options.timeoutMessage(domain));
       }
     }
   }

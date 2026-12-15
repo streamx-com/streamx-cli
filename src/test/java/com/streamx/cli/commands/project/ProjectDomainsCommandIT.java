@@ -492,6 +492,54 @@ class ProjectDomainsCommandIT extends CliBaseIT {
   }
 
   @Test
+  void shouldWaitForLiveRecordsAndTlsEvenWhenDnsAlreadyPassed() throws Exception {
+    platform.queueChecks(
+        StubDomainsServer.status("www.example.com", "PASSED", "TLS_CERTIFICATE_CHECK_FAILED",
+            "DNS_RECORD_MATCHES", "DNS_RECORD_MATCHES"),
+        StubDomainsServer.status("www.example.com", "PASSED", "TLS_CERTIFICATE_READY",
+            "DNS_RECORD_MISSING", "DNS_RECORD_MATCHES"),
+        StubDomainsServer.status("www.example.com", "PASSED", "TLS_CERTIFICATE_READY",
+            "DNS_RECORD_MATCHES", "DNS_RECORD_MATCHES"));
+
+    ProcessResult result = domains("verify", "www", "--wait", "-o", "json");
+
+    result.assertSuccess();
+    String status = "GET " + DOMAINS_PATH + "/www.example.com/status";
+    assertThat(platform.getRequests()).containsExactly(GET, status, GET, status, GET, status);
+    assertThat(result.stderr()).contains(msg.domainTlsCertificateReady("www.example.com"));
+    assertThat(new ObjectMapper().readTree(result.stdout()).path("state").asText())
+        .isEqualTo("VERIFIED");
+  }
+
+  @Test
+  void shouldTimeOutIfCertificateIsNotReadyAfterDnsVerification() throws Exception {
+    clearEnv(DomainsSupport.POLL_INTERVAL_MS);
+    platform.queueLists(list(SHOP_PENDING),
+        list(domain("shop.example.com", "VERIFIED", null, "2026-10-29T08:01:00Z")));
+    platform.queueChecks(StubDomainsServer.status("shop.example.com", "PASSED",
+        "TLS_CERTIFICATE_NOT_READY", "DNS_RECORD_MATCHES", "DNS_RECORD_MATCHES"));
+
+    ProcessResult result = domains("verify", "shop", "--wait", "--wait-timeout", "1s");
+
+    result.assertExitCode(1);
+    assertThat(result.stderr()).contains("TLS certificate = Not ready",
+        msg.domainVerificationWaitTimedOut("shop.example.com", "1s"));
+    assertThat(platform.getRequests()).containsExactly(GET,
+        "POST " + DOMAINS_PATH + "/shop.example.com/verify", GET,
+        "GET " + DOMAINS_PATH + "/shop.example.com/status");
+  }
+
+  @Test
+  void shouldRejectVerifyWaitWithoutSetupAccess() throws Exception {
+    platform.denyDomainSetup();
+    ProcessResult result = domains("verify", "www", "--wait");
+
+    result.assertExitCode(1);
+    assertThat(result.stderr()).contains(msg.domainSetupRequiresEditor());
+    assertThat(platform.getRequests()).containsExactly(GET);
+  }
+
+  @Test
   void shouldRequestDnsCheckWithoutWaiting() throws Exception {
     ProcessResult result = domains("verify", "shop.example.com");
 
@@ -523,6 +571,9 @@ class ProjectDomainsCommandIT extends CliBaseIT {
         list(domain("shop.example.com", "PENDING", "ACME_DELEGATION_RECORD_MISSING",
             "2026-10-29T08:00:30Z")),
         list(domain("shop.example.com", "VERIFIED", null, "2026-10-29T08:01:00Z")));
+
+    platform.queueChecks(StubDomainsServer.status("shop.example.com", "PASSED",
+        "TLS_CERTIFICATE_READY", "DNS_RECORD_MATCHES", "DNS_RECORD_MATCHES"));
 
     ProcessResult result = domains("verify", "shop.example.com", "--wait");
 
@@ -561,6 +612,9 @@ class ProjectDomainsCommandIT extends CliBaseIT {
         list(domain("shop.example.com", "PENDING", "OWNERSHIP_RECORD_NOT_MATCHED",
             "2026-10-29T08:00:20Z")),
         list(domain("shop.example.com", "VERIFIED", null, "2026-10-29T08:00:40Z")));
+
+    platform.queueChecks(StubDomainsServer.status("shop.example.com", "PASSED",
+        "TLS_CERTIFICATE_READY", "DNS_RECORD_MATCHES", "DNS_RECORD_MATCHES"));
 
     ProcessResult result = domains("verify", "shop.example.com", "--wait");
 
@@ -602,7 +656,8 @@ class ProjectDomainsCommandIT extends CliBaseIT {
     for (String command : new String[] {"get", "verify"}) {
       ProcessResult result = exec("project", "domains", command, "--help");
       result.assertSuccess();
-      assertThat(result.stdout()).as(command).contains("Check every 5 seconds");
+      assertThat(result.stdout()).as(command).containsIgnoringWhitespaces(
+          "Check every 5 seconds until DNS checks pass and the TLS certificate is ready");
     }
     ProcessResult zone = exec("project", "domains", "get-zone-file", "--help");
     zone.assertSuccess();
@@ -770,6 +825,9 @@ class ProjectDomainsCommandIT extends CliBaseIT {
         list(SHOP_PENDING),
         list(domain("shop.example.com", "PENDING", null, "2026-10-29T08:00:30Z")),
         list(domain("shop.example.com", "VERIFIED", null, "2026-10-29T08:01:00Z")));
+
+    platform.queueChecks(StubDomainsServer.status("shop.example.com", "PASSED",
+        "TLS_CERTIFICATE_READY", "DNS_RECORD_MATCHES", "DNS_RECORD_MATCHES"));
 
     ProcessResult result = domains("verify", "shop.example.com", "--wait");
 

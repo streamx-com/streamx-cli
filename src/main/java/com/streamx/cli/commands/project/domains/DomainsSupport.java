@@ -5,6 +5,7 @@ import static com.streamx.cli.i18n.MessageProvider.msg;
 import com.streamx.cli.framework.CliException;
 import com.streamx.cli.framework.DetailsView;
 import com.streamx.cli.framework.TextList;
+import com.streamx.cli.platform.DnsRecordCheckView;
 import com.streamx.cli.platform.DnsRecordView;
 import com.streamx.cli.platform.DomainStatusView;
 import com.streamx.cli.platform.ProjectDomainView;
@@ -185,6 +186,49 @@ public final class DomainsSupport {
         .row("Last checked", domain.lastCheckedAt())
         .row("Next check", domain.nextCheckAt())
         .row("Verified at", domain.verifiedAt());
+  }
+
+  public static String formatStatus(DomainStatusView status, boolean includeInstructions) {
+    DetailsView summary = DomainsSupport.domainDetails(status);
+    if (status.tlsCertificate() != null) {
+      summary.row("TLS certificate", DomainsSupport.describeTlsCertificate(status.tlsCertificate()))
+          .row("Live check at", status.checkedAt());
+    }
+    TextList records = new TextList();
+    boolean needsDnsUpdate = false;
+    for (DnsRecordCheckView record : status.records()) {
+      needsDnsUpdate |= record.status() == StatusEnum.DNS_RECORD_MISSING
+          || record.status() == StatusEnum.DNS_RECORD_VALUE_MISMATCH;
+      DetailsView details = new DetailsView()
+          .row("Status", DomainsSupport.describeDnsRecord(record.status()));
+      DomainsSupport.appendDnsRecordDetails(details, record.type(), record.name(),
+          formatExpected(record));
+      if (record.status() == StatusEnum.DNS_RECORD_VALUE_MISMATCH
+          && !record.found().isEmpty()) {
+        details.row("Found value", String.join(", ", record.found()));
+      }
+      records.item(recordTitle(record), details);
+    }
+    String recordList = records.render();
+    if (includeInstructions && needsDnsUpdate) {
+      recordList = DomainsSupport.withDnsInstructions(recordList);
+    }
+    return recordList.isEmpty() ? summary.render()
+        : summary.render() + System.lineSeparator().repeat(2) + recordList;
+  }
+
+  public static String recordTitle(DnsRecordCheckView record) {
+    if (record.purpose() == null) {
+      return msg.domainRecordTitle();
+    }
+    return switch (record.purpose()) {
+      case OWNERSHIP_VERIFICATION -> msg.domainOwnershipRecordTitle();
+      case ACME_DELEGATION -> msg.domainAcmeRecordTitle();
+    };
+  }
+
+  private static String formatExpected(DnsRecordCheckView record) {
+    return record.expected().isEmpty() ? "-" : String.join(" or ", record.expected());
   }
 
   public static String formatDnsRecords(List<DnsRecordView> records) {
