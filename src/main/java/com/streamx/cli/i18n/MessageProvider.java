@@ -1096,4 +1096,7 @@ public interface MessageProvider {
   @Message(id = 530, value = "Keep the CNAME record while using this domain with StreamX.%n"
       + "If you use Cloudflare, set its proxy status to DNS only.")
   String domainCnameInstructions();
+
+  @Message(id = 531, value = "The DNS status for '%s' is missing the TXT or CNAME check.")
+  String domainIncompleteDnsStatus(String domain);
 }

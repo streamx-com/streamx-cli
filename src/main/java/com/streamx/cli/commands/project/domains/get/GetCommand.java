@@ -3,6 +3,7 @@ package com.streamx.cli.commands.project.domains.get;
 import static com.streamx.cli.i18n.MessageProvider.msg;
 
 import com.streamx.cli.commands.project.ProjectScopedOptions;
+import com.streamx.cli.commands.project.domains.DomainReadiness;
 import com.streamx.cli.commands.project.domains.DomainWaitOptions;
 import com.streamx.cli.commands.project.domains.DomainsSupport;
 import com.streamx.cli.framework.AbstractCommand;
@@ -10,6 +11,7 @@ import com.streamx.cli.framework.CliException;
 import com.streamx.cli.framework.CommandResult;
 import com.streamx.cli.platform.DomainCompletionCandidates;
 import com.streamx.cli.platform.DomainStatusView;
+import com.streamx.cli.platform.DomainView;
 import com.streamx.cli.platform.PlatformClients;
 import com.streamx.cli.platform.PlatformContext;
 import com.streamx.cli.platform.ProjectDomainView;
@@ -35,7 +37,7 @@ import picocli.CommandLine;
         "  streamx project domains get shop.example.com --wait --wait-timeout 10m"
     }
 )
-public class GetCommand extends AbstractCommand<DomainStatusView> {
+public class GetCommand extends AbstractCommand<DomainView> {
 
   @CommandLine.Parameters(
       index = "0",
@@ -58,12 +60,12 @@ public class GetCommand extends AbstractCommand<DomainStatusView> {
   public boolean failIfNotReady;
 
   @Override
-  public String getTextOutput(CommandResult<DomainStatusView> result) {
-    return DomainsSupport.formatStatus(result.getData(), true);
+  public String getTextOutput(CommandResult<DomainView> result) {
+    return DomainsSupport.formatDomain(result.getData());
   }
 
   @Override
-  public CommandResult<DomainStatusView> runCommand() {
+  public CommandResult<DomainView> runCommand() {
     PlatformContext.OrgProject context =
         PlatformContext.orgAndProject(scope.orgId, scope.projectId);
     try (PlatformClients client = PlatformClients.fromConfig()) {
@@ -79,11 +81,10 @@ public class GetCommand extends AbstractCommand<DomainStatusView> {
         return new CommandResult<>(DomainStatusView.fromSavedStatus(configured));
       }
       if (options.wait) {
-        return options.awaitReady(api, context, configured, options.deadline(),
-            (saved, status) -> status);
+        return new DomainReadiness(api, context, options.waitTimeout).awaitReady(configured);
       }
       DomainStatusView status = api.status(context.org(), context.project(), configured);
-      CommandResult<DomainStatusView> result = new CommandResult<>(status);
+      CommandResult<DomainView> result = new CommandResult<>(status);
       if (Boolean.TRUE.equals(status.getReady())) {
         System.err.println(msg.domainTlsCertificateReady(domain));
       } else if (failIfNotReady) {
@@ -112,11 +113,14 @@ public class GetCommand extends AbstractCommand<DomainStatusView> {
       case TLS_CERTIFICATE_NOT_READY -> msg.domainTlsCertificateNotReady(domain);
       case ACME_DELEGATION_RECORD_INVALID -> msg.domainAcmeDelegationRecordInvalid(domain);
       case TLS_CERTIFICATE_INVALID -> msg.domainTlsCertificateInvalid(domain);
-      case TLS_CERTIFICATE_READY -> status.records().stream()
-          .filter(record -> !record.inPlace())
-          .map(record -> msg.domainRecordProblem(DomainsSupport.recordTitle(record), record.name(),
-              DomainsSupport.describeDnsRecord(record.status())))
-          .collect(Collectors.joining(System.lineSeparator()));
+      case TLS_CERTIFICATE_READY -> {
+        String problems = status.records().stream()
+            .filter(record -> !record.inPlace())
+            .map(record -> msg.domainRecordProblem(DomainsSupport.recordTitle(record),
+                record.name(), DomainsSupport.describeDnsRecord(record.status())))
+            .collect(Collectors.joining(System.lineSeparator()));
+        yield problems.isEmpty() ? msg.domainIncompleteDnsStatus(domain) : problems;
+      }
       case DNS_CHECKS_NOT_PASSED, TLS_CERTIFICATE_CHECK_FAILED ->
           msg.domainTlsCertificateCheckFailed(domain);
     };

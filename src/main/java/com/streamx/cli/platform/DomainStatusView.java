@@ -4,6 +4,8 @@ import com.fasterxml.jackson.annotation.JsonInclude;
 import com.streamx.cli.platform.generated.model.DomainStatus;
 import com.streamx.cli.platform.generated.model.DomainStatus.DnsChecksEnum;
 import com.streamx.cli.platform.generated.model.DomainStatus.TlsCertificateEnum;
+import com.streamx.cli.platform.generated.model.DomainStatusRecordsInner.PurposeEnum;
+import com.streamx.cli.platform.generated.model.DomainStatusRecordsInner.TypeEnum;
 import io.quarkus.runtime.annotations.RegisterForReflection;
 import java.util.List;
 
@@ -21,7 +23,7 @@ public record DomainStatusView(
     String nextCheckAt,
     String verifiedAt,
     List<DnsRecordCheckView> records
-) {
+) implements DomainView {
 
   public static DomainStatusView from(ProjectDomainView saved, DomainStatus status) {
     return new DomainStatusView(
@@ -54,6 +56,13 @@ public record DomainStatusView(
     }
     return dnsChecks == DnsChecksEnum.PASSED
         && tlsCertificate == TlsCertificateEnum.TLS_CERTIFICATE_READY
+        && hasRecord(PurposeEnum.OWNERSHIP_VERIFICATION, TypeEnum.TXT)
+        && hasRecord(PurposeEnum.ACME_DELEGATION, TypeEnum.CNAME)
         && records.stream().allMatch(DnsRecordCheckView::inPlace);
+  }
+
+  private boolean hasRecord(PurposeEnum purpose, TypeEnum type) {
+    return records.stream()
+        .anyMatch(record -> record.purpose() == purpose && record.type() == type);
   }
 }

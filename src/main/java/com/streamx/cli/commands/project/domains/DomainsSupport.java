@@ -8,6 +8,7 @@ import com.streamx.cli.framework.TextList;
 import com.streamx.cli.platform.DnsRecordCheckView;
 import com.streamx.cli.platform.DnsRecordView;
 import com.streamx.cli.platform.DomainStatusView;
+import com.streamx.cli.platform.DomainView;
 import com.streamx.cli.platform.ProjectDomainView;
 import com.streamx.cli.platform.generated.model.DomainStatus.DnsChecksEnum;
 import com.streamx.cli.platform.generated.model.DomainStatus.TlsCertificateEnum;
@@ -157,8 +158,12 @@ public final class DomainsSupport {
   }
 
   public static boolean dnsChecksTimedOut(ProjectDomainView domain) {
-    return domain.failed() && ("DNS_CHECK_WINDOW_EXPIRED".equals(domain.failureReason())
-        || "VERIFICATION_WINDOW_EXPIRED".equals(domain.failureReason()));
+    return domain.failed() && isTimeoutReason(domain.failureReason());
+  }
+
+  private static boolean isTimeoutReason(String reason) {
+    return "DNS_CHECK_WINDOW_EXPIRED".equals(reason)
+        || "VERIFICATION_WINDOW_EXPIRED".equals(reason);
   }
 
   public static String describeDnsCheckState(ProjectDomainView domain) {
@@ -173,7 +178,10 @@ public final class DomainsSupport {
   }
 
   public static DetailsView domainDetails(DomainStatusView status) {
-    return domainDetails(status, describeDnsChecks(status.dnsChecks()));
+    boolean timedOut = status.dnsChecks() == DnsChecksEnum.FAILED
+        && isTimeoutReason(status.failureReason());
+    return domainDetails(status, timedOut ? msg.domainStatusDnsChecksTimedOut()
+        : describeDnsChecks(status.dnsChecks()));
   }
 
   private static DetailsView domainDetails(DomainStatusView domain, String dnsChecks) {
@@ -188,7 +196,14 @@ public final class DomainsSupport {
         .row("Verified at", domain.verifiedAt());
   }
 
-  public static String formatStatus(DomainStatusView status, boolean includeInstructions) {
+  public static String formatDomain(DomainView domain) {
+    return switch (domain) {
+      case ProjectDomainView saved -> domainDetails(saved).render();
+      case DomainStatusView status -> formatStatus(status, true);
+    };
+  }
+
+  static String formatStatus(DomainStatusView status, boolean includeInstructions) {
     DetailsView summary = DomainsSupport.domainDetails(status);
     if (status.tlsCertificate() != null) {
       summary.row("TLS certificate", DomainsSupport.describeTlsCertificate(status.tlsCertificate()))

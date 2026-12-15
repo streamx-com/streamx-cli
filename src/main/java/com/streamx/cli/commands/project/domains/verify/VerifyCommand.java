@@ -3,19 +3,18 @@ package com.streamx.cli.commands.project.domains.verify;
 import static com.streamx.cli.i18n.MessageProvider.msg;
 
 import com.streamx.cli.commands.project.ProjectScopedOptions;
+import com.streamx.cli.commands.project.domains.DomainReadiness;
 import com.streamx.cli.commands.project.domains.DomainWaitOptions;
 import com.streamx.cli.commands.project.domains.DomainsSupport;
 import com.streamx.cli.framework.AbstractCommand;
 import com.streamx.cli.framework.CliException;
 import com.streamx.cli.framework.CommandResult;
 import com.streamx.cli.platform.DomainCompletionCandidates;
+import com.streamx.cli.platform.DomainView;
 import com.streamx.cli.platform.PlatformClients;
 import com.streamx.cli.platform.PlatformContext;
 import com.streamx.cli.platform.ProjectDomainView;
 import com.streamx.cli.platform.ProjectDomainsApi;
-import java.time.Duration;
-import java.time.Instant;
-import java.util.Objects;
 import picocli.CommandLine;
 
 @CommandLine.Command(
@@ -32,7 +31,7 @@ import picocli.CommandLine;
         "  streamx project domains verify shop.example.com --wait --wait-timeout 10m"
     }
 )
-public class VerifyCommand extends AbstractCommand<ProjectDomainView> {
+public class VerifyCommand extends AbstractCommand<DomainView> {
 
   @CommandLine.Parameters(
       index = "0",
@@ -49,12 +48,12 @@ public class VerifyCommand extends AbstractCommand<ProjectDomainView> {
   DomainWaitOptions options;
 
   @Override
-  public String getTextOutput(CommandResult<ProjectDomainView> result) {
-    return DomainsSupport.domainDetails(result.getData()).render();
+  public String getTextOutput(CommandResult<DomainView> result) {
+    return DomainsSupport.formatDomain(result.getData());
   }
 
   @Override
-  public CommandResult<ProjectDomainView> runCommand() {
+  public CommandResult<DomainView> runCommand() {
     PlatformContext.OrgProject context =
         PlatformContext.orgAndProject(scope.orgId, scope.projectId);
     try (PlatformClients client = PlatformClients.fromConfig()) {
@@ -71,7 +70,7 @@ public class VerifyCommand extends AbstractCommand<ProjectDomainView> {
       if (before.dnsChecksPassed()) {
         System.err.println(msg.domainDnsChecksAlreadyPassed(domain));
         return options.wait
-            ? options.awaitReady(api, context, before, options.deadline(), (saved, status) -> saved)
+            ? new DomainReadiness(api, context, options.waitTimeout).awaitReady(before)
             : new CommandResult<>(before);
       }
       ProjectDomainView requested = api.verifyDomain(context.org(), context.project(), domain);
@@ -80,72 +79,7 @@ public class VerifyCommand extends AbstractCommand<ProjectDomainView> {
         System.err.println(msg.domainVerificationNextStep(domain));
         return new CommandResult<>(requested);
       }
-      return awaitResult(api, context, domain, before.lastCheckedAt());
+      return new DomainReadiness(api, context, options.waitTimeout).awaitVerification(before);
     }
-  }
-
-  private CommandResult<ProjectDomainView> awaitResult(
-      ProjectDomainsApi api,
-      PlatformContext.OrgProject context,
-      String domain,
-      String checkedBefore
-  ) {
-    Instant deadline = options.deadline();
-    Duration interval = DomainsSupport.resolvePollInterval();
-    // The request restarts the DNS check window,
-    // so the requested check ends PENDING or VERIFIED.
-    //
-    // FAILED only counts after that, never from the previous window: a scheduled check
-    // may still finish between the read and the request.
-    boolean restarted = false;
-    String reported = null;
-    System.err.println(msg.domainDnsCheckWaiting(domain));
-    while (true) {
-      ProjectDomainView current = DomainsSupport
-          .findDomain(api.list(context.org(), context.project()), domain)
-          .orElseThrow(() -> new CliException(
-              msg.domainRemovedWhileWaiting(domain, context.project())));
-      boolean newCheck = !Objects.equals(current.lastCheckedAt(), checkedBefore);
-      if (newCheck && current.dnsChecksPassed()) {
-        System.err.println(msg.domainDnsChecksPassed(domain));
-        return options.awaitReady(api, context, current, deadline, (saved, status) -> saved);
-      }
-      restarted = restarted || newCheck && !current.failed();
-      if (restarted && current.failed()) {
-        return getFailureResult(current, msg.domainDnsChecksFailed(
-            domain, DomainsSupport.describeDnsCheckReason(current.failureReason())));
-      }
-      if (restarted) {
-        String progress = getProgress(current);
-        if (!progress.equals(reported)) {
-          System.err.println(progress);
-          reported = progress;
-        }
-      }
-      if (!DomainsSupport.waitForNextPoll(interval, deadline)) {
-        return getFailureResult(current, options.timeoutMessage(domain));
-      }
-    }
-  }
-
-  private static CommandResult<ProjectDomainView> getFailureResult(
-      ProjectDomainView domain,
-      String message
-  ) {
-    CommandResult<ProjectDomainView> result = new CommandResult<>(domain);
-    result.setError(new CliException(message));
-    return result;
-  }
-
-  private static String getProgress(ProjectDomainView domain) {
-    String reason = DomainsSupport.describeDnsCheckReason(domain.failureReason());
-    if (reason == null) {
-      return domain.nextCheckAt() == null
-          ? msg.domainCheckingDns(domain.domain())
-          : msg.domainCheckingDnsUntil(domain.domain(), domain.nextCheckAt());
-    }
-    return domain.nextCheckAt() == null
-        ? msg.domainDnsChecksPending(reason)
-        : msg.domainDnsChecksPendingUntil(reason, domain.nextCheckAt());
   }
 }

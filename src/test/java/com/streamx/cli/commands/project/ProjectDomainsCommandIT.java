@@ -7,6 +7,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.streamx.cli.commands.project.domains.DomainsSupport;
 import com.streamx.cli.platform.AccessTokens;
 import com.streamx.cli.platform.PlatformConfig;
@@ -507,8 +508,10 @@ class ProjectDomainsCommandIT extends CliBaseIT {
     String status = "GET " + DOMAINS_PATH + "/www.example.com/status";
     assertThat(platform.getRequests()).containsExactly(GET, status, GET, status, GET, status);
     assertThat(result.stderr()).contains(msg.domainTlsCertificateReady("www.example.com"));
-    assertThat(new ObjectMapper().readTree(result.stdout()).path("state").asText())
-        .isEqualTo("VERIFIED");
+    JsonNode statusResult = new ObjectMapper().readTree(result.stdout());
+    assertThat(statusResult.path("ready").asBoolean()).isTrue();
+    assertThat(statusResult.path("tlsCertificate").asText()).isEqualTo("TLS_CERTIFICATE_READY");
+    assertThat(statusResult.path("records").size()).isEqualTo(2);
   }
 
   @Test
@@ -519,9 +522,15 @@ class ProjectDomainsCommandIT extends CliBaseIT {
     platform.queueChecks(StubDomainsServer.status("shop.example.com", "PASSED",
         "TLS_CERTIFICATE_NOT_READY", "DNS_RECORD_MATCHES", "DNS_RECORD_MATCHES"));
 
-    ProcessResult result = domains("verify", "shop", "--wait", "--wait-timeout", "1s");
+    ProcessResult result = domains("verify", "shop", "--wait", "--wait-timeout", "1s",
+        "-o", "json");
 
     result.assertExitCode(1);
+    JsonNode status = new ObjectMapper().readTree(result.stdout());
+    assertThat(status.path("ready").asBoolean(true)).isFalse();
+    assertThat(status.path("dnsChecks").asText()).isEqualTo("PASSED");
+    assertThat(status.path("tlsCertificate").asText()).isEqualTo("TLS_CERTIFICATE_NOT_READY");
+    assertThat(status.path("records").size()).isEqualTo(2);
     assertThat(result.stderr()).contains("TLS certificate = Not ready",
         msg.domainVerificationWaitTimedOut("shop.example.com", "1s"));
     assertThat(platform.getRequests()).containsExactly(GET,
@@ -587,6 +596,8 @@ class ProjectDomainsCommandIT extends CliBaseIT {
 
   @Test
   void shouldFailWhenDnsChecksFail() throws Exception {
+    platform.queueChecks(StubDomainsServer.status("shop.example.com", "FAILED",
+        "DNS_CHECKS_NOT_PASSED", "DNS_RECORD_MISSING", "DNS_RECORD_MATCHES"));
     platform.queueLists(
         list(SHOP_PENDING),
         list(domain("shop.example.com", "PENDING", "OWNERSHIP_RECORD_NOT_MATCHED",
@@ -624,6 +635,8 @@ class ProjectDomainsCommandIT extends CliBaseIT {
 
   @Test
   void shouldStopWaitingAtTheTimeout() throws Exception {
+    platform.queueChecks(StubDomainsServer.status("shop.example.com", "PENDING",
+        "DNS_CHECKS_NOT_PASSED", "DNS_RECORD_MISSING", "DNS_RECORD_MATCHES"));
     ProcessResult result = domains("verify", "shop.example.com", "--wait", "--wait-timeout", "1s");
 
     result.assertExitCode(1);
@@ -852,6 +865,27 @@ class ProjectDomainsCommandIT extends CliBaseIT {
             + "Record is missing", "ACME challenge record (_acme-challenge.shop.example.com): "
             + "Record mismatch")
         .doesNotContain(msg.domainTlsCertificateCheckFailed("shop.example.com"));
+  }
+
+  @Test
+  void shouldRequireBothExpectedDnsChecksForReadiness() throws Exception {
+    String ready = StubDomainsServer.status("www.example.com", "PASSED",
+        "TLS_CERTIFICATE_READY", "DNS_RECORD_MATCHES", "DNS_RECORD_MATCHES");
+    ObjectMapper mapper = new ObjectMapper();
+    ObjectNode empty = mapper.readValue(ready, ObjectNode.class);
+    empty.withArray("records").removeAll();
+    ObjectNode partial = mapper.readValue(ready, ObjectNode.class);
+    partial.withArray("records").remove(0);
+    platform.queueChecks(empty.toString(), partial.toString(),
+        ready.replace("ACME_DELEGATION", "OWNERSHIP_VERIFICATION"),
+        ready.replace("CNAME", "TXT"));
+
+    for (int i = 0; i < 4; i++) {
+      ProcessResult result = domains("get", "www", "--fail-if-not-ready", "-o", "json");
+      result.assertExitCode(1);
+      assertThat(mapper.readTree(result.stdout()).path("ready").asBoolean(true)).isFalse();
+      assertThat(result.stderr()).contains(msg.domainIncompleteDnsStatus("www.example.com"));
+    }
   }
 
   @Test

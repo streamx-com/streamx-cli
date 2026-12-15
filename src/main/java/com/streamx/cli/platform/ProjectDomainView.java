@@ -16,7 +16,7 @@ public record ProjectDomainView(
     String lastCheckedAt,
     String nextCheckAt,
     String verifiedAt
-) {
+) implements DomainView {
 
   public static ProjectDomainView from(VerifyDomain200Response domain) {
     return new ProjectDomainView(
