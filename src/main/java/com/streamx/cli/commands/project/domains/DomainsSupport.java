@@ -23,7 +23,6 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.stream.Collectors;
 
-/** What the {@code project domains} subcommands share: lookups, waiting and rendering. */
 public final class DomainsSupport {
 
   // Shorter waits for tests.
