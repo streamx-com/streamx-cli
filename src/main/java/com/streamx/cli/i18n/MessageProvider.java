@@ -889,12 +889,6 @@ public interface MessageProvider {
       + STAGING_CHANGES_GUIDANCE)
   String domainAdded(String domain, String projectId);
 
-  @Message(id = 446, value = "Removing domain '%s' will stop the project from serving it")
-  String domainRemoveWarning(String domain);
-
-  @Message(id = 447, value = "Type '%s' to confirm removal")
-  String domainRemoveConfirmPrompt(String domain);
-
   @Message(id = 448, value = "Removal of domain '%s' staged for project '%s'."
       + STAGING_CHANGES_GUIDANCE)
   String domainRemoved(String domain, String projectId);

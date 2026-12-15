@@ -74,10 +74,6 @@ class ProjectDomainsCommandIT extends CliBaseIT {
     return exec(withProject(args));
   }
 
-  private ProcessResult domainsWithStdin(String stdin, String... args) throws Exception {
-    return execWithStdin(stdin, withProject(args));
-  }
-
   private static String[] withProject(String... args) {
     String[] full = new String[args.length + 6];
     full[0] = "project";
@@ -316,8 +312,7 @@ class ProjectDomainsCommandIT extends CliBaseIT {
     completion.assertSuccess();
     assertThat(completion.stdout()).contains("blog.example.com");
     domains("remove", "blog.example.com").assertSuccess();
-    assertThat(platform.getRequests()).containsExactly(ADD, DIFF, DIFF, GET,
-        DELETE + "/blog");
+    assertThat(platform.getRequests()).containsExactly(ADD, DIFF, DIFF, DELETE + "/blog");
   }
 
   @Test
@@ -344,43 +339,17 @@ class ProjectDomainsCommandIT extends CliBaseIT {
     ProcessResult result = domains("remove", "shop.example.com");
 
     result.assertSuccess();
-    assertThat(platform.getRequests()).containsExactly(DIFF, GET, DELETE + "/shop");
+    assertThat(platform.getRequests()).containsExactly(DIFF, DELETE + "/shop");
     assertThat(result.stderr()).contains(msg.domainRemoved("shop.example.com", PROJECT));
   }
 
   @Test
-  void shouldRemoveVerifiedDomainAfterTypedConfirmation() throws Exception {
-    ProcessResult result = domainsWithStdin("www.example.com\n", "remove", "www.example.com");
+  void shouldStageVerifiedDomainRemovalWithoutConfirmation() throws Exception {
+    ProcessResult result = domains("remove", "www.example.com");
 
     result.assertSuccess();
-    assertThat(platform.getRequests()).contains(DELETE + "/www");
-    assertThat(result.stderr()).contains(msg.domainRemoveWarning("www.example.com"));
-  }
-
-  @Test
-  void shouldKeepVerifiedDomainWhenConfirmationDoesNotMatch() throws Exception {
-    ProcessResult result = domainsWithStdin("shop.example.com\n", "remove", "www.example.com");
-
-    result.assertExitCode(1);
-    assertThat(result.stderr()).contains(msg.deleteConfirmMismatch("www.example.com"));
-    assertThat(platform.getRequests()).containsExactly(DIFF, GET);
-  }
-
-  @Test
-  void shouldRefuseToRemoveVerifiedDomainWithoutInput() throws Exception {
-    ProcessResult result = domainsWithStdin("", "remove", "www.example.com");
-
-    result.assertExitCode(1);
-    assertThat(result.stderr()).contains(msg.deleteConfirmRequired());
-    assertThat(platform.getRequests()).containsExactly(DIFF, GET);
-  }
-
-  @Test
-  void shouldRemoveVerifiedDomainWithForce() throws Exception {
-    ProcessResult result = domains("remove", "www.example.com", "--force");
-
-    result.assertSuccess();
-    assertThat(platform.getRequests()).contains(DELETE + "/www");
+    assertThat(platform.getRequests()).containsExactly(DIFF, DELETE + "/www");
+    assertThat(result.stderr()).contains(msg.domainRemoved("www.example.com", PROJECT));
   }
 
   @Test
@@ -388,7 +357,7 @@ class ProjectDomainsCommandIT extends CliBaseIT {
     ProcessResult result = domains("remove", "shop");
 
     result.assertSuccess();
-    assertThat(platform.getRequests()).containsExactly(DIFF, GET, DELETE + "/shop");
+    assertThat(platform.getRequests()).containsExactly(DIFF, DELETE + "/shop");
     assertThat(result.stderr()).contains(msg.domainRemoved("shop.example.com", PROJECT));
   }
 
@@ -641,7 +610,8 @@ class ProjectDomainsCommandIT extends CliBaseIT {
     assertThat(exec("project", "domains", "list", "--help").stdout())
         .contains("published custom domains", "config changes show");
     assertThat(exec("project", "domains", "remove", "--help").stdout())
-        .contains("Specify a domain ID or name.", "streamx project config changes --help");
+        .contains("Specify a domain ID or name.", "streamx project config changes --help")
+        .doesNotContain("--force");
   }
 
   @Test

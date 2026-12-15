@@ -6,7 +6,6 @@ import com.streamx.cli.commands.project.ProjectScopedOptions;
 import com.streamx.cli.commands.project.domains.DomainsSupport;
 import com.streamx.cli.framework.AbstractSilentCommand;
 import com.streamx.cli.framework.CommandResult;
-import com.streamx.cli.framework.DeleteConfirmation;
 import com.streamx.cli.i18n.MessageProvider;
 import com.streamx.cli.platform.PlatformClients;
 import com.streamx.cli.platform.PlatformContext;
@@ -46,12 +45,6 @@ public class RemoveCommand extends AbstractSilentCommand {
   @CommandLine.Mixin
   ProjectScopedOptions scope;
 
-  @CommandLine.Option(
-      names = {"-f", "--force"},
-      description = "Remove without asking for confirmation"
-  )
-  public boolean force;
-
   @Override
   public CommandResult<Void> runCommand() {
     PlatformContext.OrgProject context =
@@ -72,12 +65,6 @@ public class RemoveCommand extends AbstractSilentCommand {
       String id = target.get().getKey();
       String domain =
           DomainsSupport.normalizeDomain(Objects.toString(target.get().getValue(), id));
-      if (!force && api.list(context.org(), context.project()).stream().anyMatch(saved ->
-          id.equals(saved.id()) && domain.equals(saved.domain()) && saved.dnsChecksPassed())) {
-        System.err.println(msg.domainRemoveWarning(domain));
-        DeleteConfirmation.require(force, domain, msg.domainRemoveConfirmPrompt(domain));
-      }
-
       api.remove(context.org(), context.project(), id);
       System.err.println(msg.domainRemoved(domain, context.project()));
     }
