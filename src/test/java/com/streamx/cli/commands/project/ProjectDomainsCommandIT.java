@@ -611,6 +611,9 @@ class ProjectDomainsCommandIT extends CliBaseIT {
         .contains("published custom domains", "config changes show");
     assertThat(exec("project", "domains", "remove", "--help").stdout())
         .contains("Specify a domain ID or name.", "streamx project config changes --help")
+        .containsIgnoringWhitespaces(
+            "Removing a verified domain stops the project from serving it once the change is"
+                + " applied.")
         .doesNotContain("--force");
   }
 

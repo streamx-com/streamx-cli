@@ -21,6 +21,7 @@ import picocli.CommandLine;
     header = "Remove a custom domain for a project",
     description = {
         "Specify a domain ID or name.",
+        "Removing a verified domain stops the project from serving it once the change is applied.",
         "",
         MessageProvider.STAGING_CHANGES_NOTE,
         MessageProvider.STAGING_CHANGES_HELP
