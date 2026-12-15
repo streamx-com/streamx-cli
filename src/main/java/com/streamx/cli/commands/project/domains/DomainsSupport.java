@@ -4,7 +4,7 @@ import static com.streamx.cli.i18n.MessageProvider.msg;
 
 import com.streamx.cli.framework.CliException;
 import com.streamx.cli.framework.DetailsView;
-import com.streamx.cli.framework.TextTable;
+import com.streamx.cli.framework.TextList;
 import com.streamx.cli.platform.DnsRecordView;
 import com.streamx.cli.platform.DomainStatusView;
 import com.streamx.cli.platform.ProjectDomainView;
@@ -15,7 +15,6 @@ import com.streamx.cli.platform.generated.model.ProjectDomainDnsRecordsDnsRecord
 import com.streamx.cli.platform.generated.model.VerifyDomain200Response.StateEnum;
 import java.time.Duration;
 import java.time.Instant;
-import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -188,14 +187,31 @@ public final class DomainsSupport {
         .row("Verified at", domain.verifiedAt());
   }
 
-  public static String formatDnsRecordsTable(List<DnsRecordView> records) {
-    return TextTable.render(
-        List.of("TYPE", "NAME", "VALUE"),
-        records.stream()
-            .map(record -> Arrays.asList(
-                record.type() == null ? null : record.type().toString(),
-                record.name(), record.value()))
-            .toList());
+  public static String formatDnsRecords(List<DnsRecordView> records) {
+    TextList list = new TextList();
+    for (DnsRecordView record : records) {
+      String title = switch (record.type()) {
+        case TXT -> msg.domainOwnershipRecordTitle();
+        case CNAME -> msg.domainAcmeRecordTitle();
+        case null -> msg.domainRecordTitle();
+      };
+      DetailsView details = new DetailsView();
+      appendDnsRecordDetails(details, record.type(), record.name(), record.value());
+      list.item(title, details);
+    }
+    return withDnsInstructions(list.render());
+  }
+
+  public static void appendDnsRecordDetails(DetailsView details, Enum<?> type, String name,
+      String expected) {
+    details.row("Record type", type == null ? null : type.toString())
+        .row("Name", name)
+        .row("Expected value", expected);
+  }
+
+  public static String withDnsInstructions(String records) {
+    return String.join(System.lineSeparator().repeat(2),
+        msg.domainDnsSetupInstructions(), records, msg.domainCnameInstructions());
   }
 
   /** Zone-file lines with absolute names; the DNS provider's default TTL applies. */

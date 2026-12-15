@@ -59,7 +59,8 @@ public class AddCommand extends AbstractCommand<ProjectDomainDnsRecords> {
         .row("Domain ID", domain.getId())
         .row("Domain name", domain.getDomain())
         .render() + System.lineSeparator().repeat(2)
-        + DomainsSupport.formatDnsRecordsTable(domain.getDnsRecords().stream()
+        + msg.domainVerificationAfterApply() + System.lineSeparator().repeat(2)
+        + DomainsSupport.formatDnsRecords(domain.getDnsRecords().stream()
             .map(DnsRecordView::from).toList());
   }
 

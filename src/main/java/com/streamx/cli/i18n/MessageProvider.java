@@ -1092,4 +1092,15 @@ public interface MessageProvider {
 
   @Message(id = 522, value = "You do not have permission to create projects in organization '%s'.")
   String projectCreationDenied(String org);
+
+  @Message(id = 528, value = "DNS verification starts after you apply the staged changes.")
+  String domainVerificationAfterApply();
+
+  @Message(id = 529, value = "Add both records at your DNS provider.%n"
+      + "If your provider automatically appends the zone name, omit it from the record name.")
+  String domainDnsSetupInstructions();
+
+  @Message(id = 530, value = "Keep the CNAME record while using this domain with StreamX.%n"
+      + "If you use Cloudflare, set its proxy status to DNS only.")
+  String domainCnameInstructions();
 }

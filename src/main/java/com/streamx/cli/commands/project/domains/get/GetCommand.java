@@ -77,19 +77,24 @@ public class GetCommand extends AbstractCommand<DomainStatusView> {
 
   @Override
   public String getTextOutput(CommandResult<DomainStatusView> result) {
-    DomainStatusView status = result.getData();
+    return formatStatus(result.getData(), true);
+  }
+
+  private static String formatStatus(DomainStatusView status, boolean includeInstructions) {
     DetailsView summary = DomainsSupport.domainDetails(status);
     if (status.tlsCertificate() != null) {
       summary.row("TLS certificate", DomainsSupport.describeTlsCertificate(status.tlsCertificate()))
           .row("Live check at", status.checkedAt());
     }
     TextList records = new TextList();
+    boolean needsDnsUpdate = false;
     for (DnsRecordCheckView record : status.records()) {
+      needsDnsUpdate |= record.status() == StatusEnum.DNS_RECORD_MISSING
+          || record.status() == StatusEnum.DNS_RECORD_VALUE_MISMATCH;
       DetailsView details = new DetailsView()
-          .row("Status", DomainsSupport.describeDnsRecord(record.status()))
-          .row("Record type", record.type() == null ? null : record.type().toString())
-          .row("Name", record.name())
-          .row("Expected value", formatExpected(record));
+          .row("Status", DomainsSupport.describeDnsRecord(record.status()));
+      DomainsSupport.appendDnsRecordDetails(details, record.type(), record.name(),
+          formatExpected(record));
       if (record.status() == StatusEnum.DNS_RECORD_VALUE_MISMATCH
           && !record.found().isEmpty()) {
         details.row("Found value", String.join(", ", record.found()));
@@ -97,6 +102,9 @@ public class GetCommand extends AbstractCommand<DomainStatusView> {
       records.item(recordTitle(record), details);
     }
     String recordList = records.render();
+    if (includeInstructions && needsDnsUpdate) {
+      recordList = DomainsSupport.withDnsInstructions(recordList);
+    }
     return recordList.isEmpty() ? summary.render()
         : summary.render() + System.lineSeparator().repeat(2) + recordList;
   }
@@ -136,7 +144,7 @@ public class GetCommand extends AbstractCommand<DomainStatusView> {
         }
 
         // Earlier rounds are progress: stdout keeps a single result, also for -o json or yaml.
-        System.err.println(getTextOutput(result));
+        System.err.println(formatStatus(status, false));
         System.err.println();
 
         if (!DomainsSupport.waitForNextPoll(interval, deadline)) {

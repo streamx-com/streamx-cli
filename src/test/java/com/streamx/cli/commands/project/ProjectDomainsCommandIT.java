@@ -228,7 +228,13 @@ class ProjectDomainsCommandIT extends CliBaseIT {
     assertThat(result.stdout())
         .containsPattern("Domain ID\\s+= blog")
         .containsPattern("Domain name\\s+= blog\\.example\\.com")
-        .contains("_streamx-verification.blog.example.com", "_acme-challenge.blog.example.com")
+        .containsSubsequence(msg.domainVerificationAfterApply(), msg.domainDnsSetupInstructions(),
+            "Ownership verification record", "  Record type    = TXT",
+            "  Name           = _streamx-verification.blog.example.com",
+            "  Expected value = streamx-domain-verification=b3Jn",
+            "ACME challenge record", "  Record type    = CNAME",
+            "  Name           = _acme-challenge.blog.example.com",
+            "  Expected value = 0a1b2c3d.acme.example.net", msg.domainCnameInstructions())
         .doesNotContain("shop.example.com");
     assertThat(result.stderr().lines()).containsSequence(
         "This command stages the change without applying it.",
@@ -699,6 +705,9 @@ class ProjectDomainsCommandIT extends CliBaseIT {
         TLS certificate = DNS checks have not passed
         Live check at   = 2026-10-29T09:00:00Z
 
+        Add both records at your DNS provider.
+        If your provider automatically appends the zone name, omit it from the record name.
+
         Ownership verification record
           Status         = Record is missing
           Record type    = TXT
@@ -711,6 +720,9 @@ class ProjectDomainsCommandIT extends CliBaseIT {
           Name           = _acme-challenge.shop.example.com
           Expected value = 0a1b2c3d.acme.example.net
           Found value    = old.acme.example.org
+
+        Keep the CNAME record while using this domain with StreamX.
+        If you use Cloudflare, set its proxy status to DNS only.
         """);
     assertThat(result.stderr()).contains(msg.domainDnsChecksNotPassed("shop.example.com"));
   }
@@ -758,6 +770,8 @@ class ProjectDomainsCommandIT extends CliBaseIT {
     ProcessResult result = domains("get", "shop.example.com", "--fail-if-not-ready");
 
     result.assertExitCode(1);
+    assertThat(result.stdout())
+        .doesNotContain(msg.domainDnsSetupInstructions(), msg.domainCnameInstructions());
     assertThat(result.stderr())
         .contains(msg.domainNotInMeshRoutes("shop.example.com"))
         .doesNotContain("mesh/mesh.yaml", "deploy", "gateway");
@@ -875,6 +889,7 @@ class ProjectDomainsCommandIT extends CliBaseIT {
     assertThat(result.stderr())
         .contains("Domain ID       = shop", "Domain name     = shop.example.com")
         .contains("DNS checks      = Checking DNS records")
+        .doesNotContain(msg.domainDnsSetupInstructions(), msg.domainCnameInstructions())
         .contains("TLS certificate = DNS checks have not passed")
         .contains("TLS certificate = Not ready")
         .contains(msg.domainTlsCertificateReady("shop.example.com"));
