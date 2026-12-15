@@ -4,6 +4,7 @@ import static com.streamx.cli.i18n.MessageProvider.msg;
 
 import com.streamx.cli.framework.AbstractCommand;
 import com.streamx.cli.framework.CommandResult;
+import com.streamx.cli.framework.StreamxHelp;
 import com.streamx.cli.framework.TextTable;
 import com.streamx.cli.platform.Cluster;
 import com.streamx.cli.platform.OrgIdCompletionCandidates;
@@ -25,7 +26,7 @@ public class ListCommand extends AbstractCommand<List<Cluster>> {
   @CommandLine.Option(
       names = "--org",
       paramLabel = "<orgId>",
-      description = "Organization ID (defaults to the current organization)",
+      description = {"Organization ID", StreamxHelp.ORG_DEFAULT, StreamxHelp.ORG_ENV},
       completionCandidates = OrgIdCompletionCandidates.class
   )
   public String orgId;
@@ -33,7 +34,7 @@ public class ListCommand extends AbstractCommand<List<Cluster>> {
   @CommandLine.Option(
       names = "--project",
       paramLabel = "<projectId>",
-      description = "Project ID (defaults to the current project)",
+      description = {"Project ID", StreamxHelp.PROJECT_DEFAULT, StreamxHelp.PROJECT_ENV},
       completionCandidates = ProjectIdCompletionCandidates.class
   )
   public String projectId;

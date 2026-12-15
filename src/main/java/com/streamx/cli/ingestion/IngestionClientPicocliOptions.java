@@ -15,21 +15,22 @@ public class IngestionClientPicocliOptions {
   @CommandLine.Option(
       names = {"--ingestion-url", "-u"},
       description = {"StreamX ingestion URL",
-          "Falls back to settings property: " + IngestionClientConfig.STREAMX_INGESTION_URL}
+          "  Default: " + IngestionClientConfig.DEFAULT_INGESTION_URL,
+          "  Setting: " + IngestionClientConfig.STREAMX_INGESTION_URL}
   )
   public String url;
 
   @CommandLine.Option(
       names = {"--auth-token", "-a"},
       description = {"Authentication token",
-          "Falls back to settings property: " + IngestionClientConfig.STREAMX_INGESTION_AUTH_TOKEN}
+          "  Setting: " + IngestionClientConfig.STREAMX_INGESTION_AUTH_TOKEN}
   )
   public String authToken;
 
   @CommandLine.Option(
       names = {"--insecure", "-k"},
       description = {"Skip TLS verification",
-          "Falls back to settings property: " + IngestionClientConfig.STREAMX_INGESTION_INSECURE},
+          "  Setting: " + IngestionClientConfig.STREAMX_INGESTION_INSECURE},
       arity = "0..1",
       fallbackValue = "true",
       defaultValue = "false"
