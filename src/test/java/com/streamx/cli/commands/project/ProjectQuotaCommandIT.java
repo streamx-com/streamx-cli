@@ -135,6 +135,17 @@ class ProjectQuotaCommandIT extends CliBaseIT {
     assertThat(result.stdout().strip()).isEqualTo(msg.projectQuotaNoItemsWithinThreshold());
   }
 
+  @ParameterizedTest
+  @ValueSource(strings = {"-0.1", "1.1"})
+  void shouldRejectUsageThresholdOutsideRange(String threshold) throws Exception {
+    ProcessResult result = exec("project", "quota", "list", PROJECT, "--org", ORG,
+        "--usage-threshold=" + threshold);
+
+    result.assertExitCode(1);
+    assertThat(result.stderr()).contains(msg.projectQuotaThresholdMustBeFrom0To1());
+    assertThat(platform.getRequests()).isEmpty();
+  }
+
   @Test
   void shouldShowProjectQuotaAsJson() throws Exception {
     ProcessResult result = exec("project", "quota", "list", PROJECT, "--org", ORG,
@@ -267,22 +278,22 @@ class ProjectQuotaCommandIT extends CliBaseIT {
   }
 
   @Test
-  void shouldShowMessageWhenQuotaItemDoesNotExist() throws Exception {
+  void shouldRejectIncreaseWhenQuotaItemDoesNotExist() throws Exception {
     ProcessResult result = exec("project", "quota", "request-increase", "unknown-quota",
         "--org", ORG, "--project", PROJECT, "--limit", "8", "--justification", JUSTIFICATION);
 
-    result.assertSuccess();
+    result.assertExitCode(1);
     assertThat(result.stderr()).contains(msg.projectQuotaItemNotFound());
     assertThat(platform.getRequests()).containsExactly("GET " + QUOTA_PATH);
   }
 
   @ParameterizedTest
   @ValueSource(strings = {"3", "4"})
-  void shouldShowMessageWhenNewLimitIsNotHigher(String limit) throws Exception {
+  void shouldRejectIncreaseWhenNewLimitIsNotHigher(String limit) throws Exception {
     ProcessResult result = exec("project", "quota", "request-increase", QUOTA_ITEM,
         "--org", ORG, "--project", PROJECT, "--limit", limit, "--justification", JUSTIFICATION);
 
-    result.assertSuccess();
+    result.assertExitCode(1);
     assertThat(result.stderr()).contains(msg.projectQuotaNewLimitMustBeHigher());
     assertThat(platform.getRequests()).containsExactly("GET " + QUOTA_PATH);
   }

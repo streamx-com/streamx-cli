@@ -3,6 +3,7 @@ package com.streamx.cli.commands.project.quota.requestincrease;
 import static com.streamx.cli.i18n.MessageProvider.msg;
 
 import com.streamx.cli.framework.AbstractSilentCommand;
+import com.streamx.cli.framework.CliException;
 import com.streamx.cli.framework.CommandResult;
 import com.streamx.cli.platform.OrgIdCompletionCandidates;
 import com.streamx.cli.platform.PlatformClients;
@@ -68,13 +69,11 @@ public class RequestIncreaseCommand extends AbstractSilentCommand {
 
       ProjectQuotaItem quotaItem = api.quotaItem(orgId, projectId, quotaItemName);
       if (quotaItem == null) {
-        System.err.println(msg.projectQuotaItemNotFound());
-        return new CommandResult<>(null);
+        throw new CliException(msg.projectQuotaItemNotFound());
       }
 
       if (Integer.parseInt(quotaItem.getMax()) >= newQuotaLimit) {
-        System.err.println(msg.projectQuotaNewLimitMustBeHigher());
-        return new CommandResult<>(null);
+        throw new CliException(msg.projectQuotaNewLimitMustBeHigher());
       }
 
       api.requestQuotaIncrease(orgId, projectId,

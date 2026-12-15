@@ -3,6 +3,7 @@ package com.streamx.cli.commands.project.quota.list;
 import static com.streamx.cli.i18n.MessageProvider.msg;
 
 import com.streamx.cli.framework.AbstractCommand;
+import com.streamx.cli.framework.CliException;
 import com.streamx.cli.framework.CommandResult;
 import com.streamx.cli.framework.TextTable;
 import com.streamx.cli.platform.OrgIdCompletionCandidates;
@@ -70,6 +71,10 @@ public class ListCommand extends AbstractCommand<List<ProjectQuotaItem>> {
     projectId = context.project();
     try (PlatformClients client = PlatformClients.fromConfig()) {
       if (usageThreshold != null) {
+        if (usageThreshold < 0 || usageThreshold > 1) {
+          throw new CliException(msg.projectQuotaThresholdMustBeFrom0To1());
+        }
+
         return new CommandResult<>(new ProjectQuotaApi(client)
             .quotaItemsWithThreshold(orgId, projectId, usageThreshold));
       }

@@ -889,4 +889,7 @@ public interface MessageProvider {
 
   @Message(id = 445, value = "Request for quota increase submitted")
   String projectQuotaIncreaseRequestSubmitted();
+
+  @Message(id = 446, value = "--usage-threshold must be from 0 to 1 inclusively")
+  String projectQuotaThresholdMustBeFrom0To1();
 }
