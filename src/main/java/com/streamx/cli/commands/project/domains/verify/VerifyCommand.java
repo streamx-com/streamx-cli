@@ -28,7 +28,7 @@ import picocli.CommandLine;
     footer = {
         "",
         "Examples:",
-        "  streamx project domains verify shop.example.com",
+        "  streamx project domains verify shop",
         "  streamx project domains verify shop.example.com --wait --wait-timeout 10m"
     }
 )

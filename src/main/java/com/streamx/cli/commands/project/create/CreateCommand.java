@@ -18,7 +18,13 @@ import picocli.CommandLine;
 
 @CommandLine.Command(
     name = "create",
-    header = "Create a project"
+    header = "Create a project",
+    footer = {
+        "",
+        "Examples:",
+        "  streamx project create storefront",
+        "  streamx project create storefront --domains shop=shop.example.com"
+    }
 )
 public class CreateCommand extends AbstractCommand<Project> {
 

@@ -16,7 +16,13 @@ import picocli.CommandLine;
 
 @CommandLine.Command(
     name = "add",
-    header = "Stage a custom domain for a project"
+    header = "Stage a custom domain for a project",
+    footer = {
+        "",
+        "Examples:",
+        "  streamx project domains add shop shop.example.com",
+        "  streamx project domains add blog blog.example.com -o json"
+    }
 )
 public class AddCommand extends AbstractCommand<ProjectDomainDnsRecords> {
 

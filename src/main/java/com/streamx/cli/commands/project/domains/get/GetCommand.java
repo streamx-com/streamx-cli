@@ -36,6 +36,7 @@ import picocli.CommandLine;
         "",
         "Examples:",
         "  streamx project domains get shop.example.com",
+        "  streamx project domains get shop --fail-if-not-ready",
         "  streamx project domains get shop.example.com --wait --wait-timeout 10m"
     }
 )
