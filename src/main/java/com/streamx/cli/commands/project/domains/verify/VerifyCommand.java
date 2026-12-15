@@ -99,8 +99,10 @@ public class VerifyCommand extends AbstractCommand<ProjectDomainView> {
   ) {
     Instant deadline = Instant.now().plus(waitTimeout);
     Duration interval = DomainsSupport.resolvePollInterval();
-    // The request restarts the DNS check window, so the requested check ends PENDING or
-    // VERIFIED. FAILED only counts after that, never from the previous window: a scheduled check
+    // The request restarts the DNS check window,
+    // so the requested check ends PENDING or VERIFIED.
+    //
+    // FAILED only counts after that, never from the previous window: a scheduled check
     // may still finish between the read and the request.
     boolean restarted = false;
     String reported = null;
