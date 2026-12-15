@@ -1067,7 +1067,7 @@ public interface MessageProvider {
   String domainRecordTitle();
 
   @Message(id = 511,
-      value = "Only an organization editor or owner can access domain setup details.")
+      value = "You don't have permissions to access domain setup details.")
   String domainSetupRequiresEditor();
 
   @Message(id = 512, value = "Expected id=domain, for example shop=shop.example.com. Got '%s'.")
