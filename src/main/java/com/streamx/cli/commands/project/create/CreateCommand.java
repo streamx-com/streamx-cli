@@ -22,8 +22,8 @@ import picocli.CommandLine;
     footer = {
         "",
         "Examples:",
-        "  streamx project create storefront",
-        "  streamx project create storefront --domains shop=shop.example.com"
+        "  streamx project create shop",
+        "  streamx project create shop --domains shop=shop.example.com"
     }
 )
 public class CreateCommand extends AbstractCommand<Project> {

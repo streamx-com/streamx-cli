@@ -19,7 +19,7 @@ import picocli.CommandLine;
 
 @CommandLine.Command(
     name = "remove",
-    header = "Remove a custom domain from a project",
+    header = "Remove a custom domain for a project",
     description = {
         "Specify a domain ID or name.",
         "",

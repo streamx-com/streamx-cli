@@ -59,7 +59,7 @@ public class GetZoneFileCommand extends AbstractCommand<String> {
       ProjectDomainsApi api = new ProjectDomainsApi(client);
       List<ProjectDomainView> domains = api.list(context.org(), context.project());
       if (idOrDomain != null) {
-        domains = List.of(DomainsSupport.requireDomain(domains,
+        domains = List.of(DomainsSupport.getByDomainName(domains,
             DomainsSupport.normalizeDomain(idOrDomain), context.project()));
       }
 

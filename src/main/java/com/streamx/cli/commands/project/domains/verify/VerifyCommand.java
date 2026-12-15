@@ -71,7 +71,7 @@ public class VerifyCommand extends AbstractCommand<ProjectDomainView> {
         PlatformContext.orgAndProject(scope.orgId, scope.projectId);
     try (PlatformClients client = PlatformClients.fromConfig()) {
       ProjectDomainsApi api = new ProjectDomainsApi(client);
-      ProjectDomainView before = DomainsSupport.requireDomain(
+      ProjectDomainView before = DomainsSupport.getByDomainName(
           api.list(context.org(), context.project()),
           DomainsSupport.normalizeDomain(idOrDomain),
           context.project());

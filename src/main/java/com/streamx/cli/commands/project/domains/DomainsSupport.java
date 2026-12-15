@@ -58,8 +58,8 @@ public final class DomainsSupport {
         .findFirst();
   }
 
-  public static ProjectDomainView requireDomain(List<ProjectDomainView> domains, String domain,
-      String projectId) {
+  public static ProjectDomainView getByDomainName(List<ProjectDomainView> domains, String domain,
+                                                  String projectId) {
     return findDomain(domains, domain)
         .orElseThrow(() -> new CliException(msg.domainNotConfigured(domain, projectId)));
   }

@@ -107,7 +107,7 @@ public class GetCommand extends AbstractCommand<DomainStatusView> {
         PlatformContext.orgAndProject(scope.orgId, scope.projectId);
     try (PlatformClients client = PlatformClients.fromConfig()) {
       ProjectDomainsApi api = new ProjectDomainsApi(client);
-      ProjectDomainView configured = DomainsSupport.requireDomain(
+      ProjectDomainView configured = DomainsSupport.getByDomainName(
           api.list(context.org(), context.project()),
           DomainsSupport.normalizeDomain(idOrDomain), context.project());
       String domain = configured.domain();
@@ -144,7 +144,7 @@ public class GetCommand extends AbstractCommand<DomainStatusView> {
               msg.domainVerificationWaitTimedOut(domain, DurationConverter.format(waitTimeout))));
           return result;
         }
-        configured = DomainsSupport.requireDomain(
+        configured = DomainsSupport.getByDomainName(
             api.list(context.org(), context.project()), domain, context.project());
       }
     }
