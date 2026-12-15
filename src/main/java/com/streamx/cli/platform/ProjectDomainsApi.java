@@ -95,7 +95,7 @@ public class ProjectDomainsApi {
         throw new CliException(msg.domainEditDenied(projectId), e);
       }
       if (e.status() == BAD_REQUEST && !e.violations().isEmpty()) {
-        throw new CliException(msg.domainsRejected(rejected(e.violations(), domains)), e);
+        throw new CliException(msg.couldNotAddDomain(rejected(e.violations(), domains)), e);
       }
       throw translateFailure(e);
     }

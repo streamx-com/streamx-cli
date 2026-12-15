@@ -222,7 +222,7 @@ class ProjectDomainsCommandIT extends CliBaseIT {
             {"id":"blog","domain":"blog.example.com"}
             """));
     assertThat(result.stdout())
-        .containsPattern("Domain ID\\s+= blog")
+        .startsWith(System.lineSeparator() + "Domain ID   = blog")
         .containsPattern("Domain name\\s+= blog\\.example\\.com")
         .containsSubsequence(msg.domainVerificationAfterApply(), msg.domainDnsSetupInstructions(),
             "Ownership verification record", "  Record type    = TXT",

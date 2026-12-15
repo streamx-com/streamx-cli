@@ -55,7 +55,7 @@ public class AddCommand extends AbstractCommand<ProjectDomainDnsRecords> {
   @Override
   public String getTextOutput(CommandResult<ProjectDomainDnsRecords> result) {
     ProjectDomainDnsRecords domain = result.getData();
-    return new DetailsView()
+    return System.lineSeparator() + new DetailsView()
         .row("Domain ID", domain.getId())
         .row("Domain name", domain.getDomain())
         .render() + System.lineSeparator().repeat(2)

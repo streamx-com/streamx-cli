@@ -950,8 +950,8 @@ public interface MessageProvider {
   @Message(id = 468, value = "Could not identify the project's organization.")
   String domainReasonOrganizationNotResolved();
 
-  @Message(id = 469, value = "Could not save the domains. Fix the following errors:%n%s")
-  String domainsRejected(String details);
+  @Message(id = 469, value = "Could add a domain. Fix the following errors:%n%s")
+  String couldNotAddDomain(String details);
 
   @Message(id = 524, value = "Domains: %s")
   String domainsValidationError(String message);
@@ -1077,7 +1077,7 @@ public interface MessageProvider {
   @Message(id = 513, value = "Domain ID '%s' was specified more than once.")
   String duplicateDomainId(String id);
 
-  @Message(id = 519, value = "You need editor or owner access to change domains in project '%s'.")
+  @Message(id = 519, value = "You don't have permissions to change domains in project '%s'.")
   String domainEditDenied(String project);
 
   @Message(id = 520,
