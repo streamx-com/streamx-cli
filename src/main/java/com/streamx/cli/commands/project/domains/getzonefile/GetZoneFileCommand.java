@@ -23,7 +23,7 @@ import picocli.CommandLine;
         "Examples:",
         "  streamx project domains get-zone-file > domains.zone",
         "  streamx project domains get-zone-file shop",
-        "  streamx project domains get-zone-file shop.example.com > shop.zone"
+        "  streamx project domains get-zone-file shop,blog.example.com > selected.zone"
     }
 )
 public class GetZoneFileCommand extends AbstractCommand<String> {
@@ -31,11 +31,12 @@ public class GetZoneFileCommand extends AbstractCommand<String> {
   @CommandLine.Parameters(
       index = "0",
       arity = "0..1",
+      split = ",",
       paramLabel = "<domain>",
       completionCandidates = DomainCompletionCandidates.class,
-      description = {"Domain ID or domain name", "  Default: all published domains"}
+      description = {"Comma-separated domain IDs or names", "  Default: all published domains"}
   )
-  public String idOrDomain;
+  public List<String> idsOrDomains;
 
   @CommandLine.Mixin
   ProjectScopedOptions scope;
@@ -57,11 +58,12 @@ public class GetZoneFileCommand extends AbstractCommand<String> {
 
     try (PlatformClients client = PlatformClients.fromConfig()) {
       ProjectDomainsApi api = new ProjectDomainsApi(client);
-      List<ProjectDomainView> domains = api.list(context.org(), context.project());
-      if (idOrDomain != null) {
-        domains = List.of(DomainsSupport.getByDomainName(domains,
-            DomainsSupport.normalizeDomain(idOrDomain), context.project()));
-      }
+      List<ProjectDomainView> published = api.list(context.org(), context.project());
+      List<ProjectDomainView> domains = idsOrDomains == null ? published : idsOrDomains.stream()
+          .map(DomainsSupport::normalizeDomain)
+          .map(value -> DomainsSupport.getByDomainName(published, value, context.project()))
+          .distinct()
+          .toList();
 
       return new CommandResult<>(DomainsSupport.formatDnsZoneFile(domains.stream()
           .map(domain -> api.dnsRecords(context.org(), context.project(), domain.domain()))

@@ -393,6 +393,32 @@ class ProjectDomainsCommandIT extends CliBaseIT {
   }
 
   @Test
+  void shouldExportSelectedDomainsOnceInRequestedOrder() throws Exception {
+    platform.applied(SHOP_PENDING, WWW_VERIFIED,
+        domain("blog.example.com", "PENDING", null, null));
+
+    ProcessResult result = domains("get-zone-file", "www,SHOP.example.com,www.example.com,shop");
+
+    result.assertSuccess();
+    assertThat(result.stdout())
+        .containsSubsequence("_streamx-verification.www.example.com.", "_acme-challenge.www.",
+            "_streamx-verification.shop.example.com.", "_acme-challenge.shop.")
+        .doesNotContain("blog.example.com");
+    assertThat(platform.getRequests()).containsExactly(GET,
+        GET + "/www.example.com/dns-records", SHOP_RECORDS);
+  }
+
+  @Test
+  void shouldRejectUnknownDomainBeforeFetchingAnyRecords() throws Exception {
+    ProcessResult result = domains("get-zone-file", "shop,unknown,www");
+
+    result.assertExitCode(1);
+    assertThat(result.stdout()).isEmpty();
+    assertThat(result.stderr()).contains(msg.domainNotConfigured("unknown", PROJECT));
+    assertThat(platform.getRequests()).containsExactly(GET);
+  }
+
+  @Test
   void shouldExportZoneForAllDomainsByDefault() throws Exception {
     ProcessResult result = domains("get-zone-file");
 

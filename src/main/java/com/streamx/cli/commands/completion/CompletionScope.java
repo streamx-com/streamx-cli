@@ -29,6 +29,17 @@ final class CompletionScope {
           printf '%%s' "$value"
         }
 
+        _streamx_complete_list() {
+          local word="$1" prefix="" candidate
+          shift
+          case "$word" in
+            *,*) prefix="${word%%,*}," ;;
+          esac
+          _streamx_complete_scoped "$@" | while IFS= read -r candidate; do
+            printf '%%s%%s\\n' "$prefix" "$candidate"
+          done
+        }
+
         _streamx_complete_scoped() {
           local context home
           local -a scope_args

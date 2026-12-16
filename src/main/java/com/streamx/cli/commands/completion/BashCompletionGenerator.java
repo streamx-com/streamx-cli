@@ -53,7 +53,9 @@ public final class BashCompletionGenerator {
     for (PositionalParamSpec param : spec.positionalParameters()) {
       String completionCmd = mapCandidatesToCommand(param.completionCandidates());
       if (completionCmd != null) {
-        sink.put(functionPrefix, completionCmd);
+        String helper = ",".equals(param.splitRegex())
+            ? "_streamx_complete_list \"$curr_word\"" : "_streamx_complete_scoped";
+        sink.put(functionPrefix, helper + " " + completionCmd);
         break;
       }
     }
@@ -120,7 +122,7 @@ public final class BashCompletionGenerator {
         continue;
       }
       if (line.trim().startsWith("positionals=$( compReplyArray ")) {
-        lines[i] = "      positionals=\"$(_streamx_complete_scoped "
+        lines[i] = "      positionals=\"$("
             + completionCmd + " 2>/dev/null)\"";
       }
     }

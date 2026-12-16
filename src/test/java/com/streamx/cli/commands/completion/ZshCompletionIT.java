@@ -32,6 +32,12 @@ class ZshCompletionIT extends CliBaseIT {
   }
 
   @Test
+  void shouldCompleteDomainAfterCommaInZoneFileSelection() throws Exception {
+    CompletionResult result = complete("streamx project domains get-zone-file blog,sh");
+    assertThat(result.matches()).containsExactlyInAnyOrder("blog,shop", "blog,shop.example.com");
+  }
+
+  @Test
   void shouldForwardScopeAndPreserveSpacesInOptionValues() throws Exception {
     for (String options : List.of(
         "--context team --streamx-home '/tmp/team home' --org so-alpha --project project-one",

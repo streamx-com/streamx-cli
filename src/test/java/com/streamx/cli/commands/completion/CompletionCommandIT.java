@@ -127,6 +127,11 @@ class CompletionCommandIT extends CliBaseIT {
           COMP_CWORD=10
           _picocli_streamx_project_domains_get
           [[ "${COMPREPLY[*]}" == "shop shop.example.com" ]] || exit 1
+          COMP_WORDS=(streamx project domains get-zone-file --context team --org so-alpha
+                      --project project-one blog,sh)
+          COMP_CWORD=10
+          _picocli_streamx_project_domains_getzonefile
+          [[ "${COMPREPLY[*]}" == "blog,shop blog,shop.example.com" ]] || exit 5
           COMP_WORDS=(streamx project domains get --org so-)
           COMP_CWORD=5
           _picocli_streamx_project_domains_get

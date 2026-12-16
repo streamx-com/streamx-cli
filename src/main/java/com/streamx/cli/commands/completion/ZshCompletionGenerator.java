@@ -208,6 +208,12 @@ public final class ZshCompletionGenerator {
   }
 
   private static String getCompletionAction(PositionalParamSpec param) {
+    if (",".equals(param.splitRegex())
+        && param.completionCandidates() instanceof DomainCompletionCandidates) {
+      return "($(_streamx_complete_list \"$PREFIX\" __complete-domains "
+          + CompletionScope.value("--org") + " " + CompletionScope.value("--project")
+          + " 2>/dev/null))";
+    }
     return getCompletionAction(param.type(), null, param.completionCandidates());
   }
 
