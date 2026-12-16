@@ -12,7 +12,7 @@ import picocli.CommandLine;
 @CommandLine.Command(
     name = "__complete-quota-item-names",
     hidden = true,
-    header = "Internal: list project quota item names for shell completion"
+    header = "Internal: list project quota names for shell completion"
 )
 public class CompleteProjectQuotaItemNamesCommand extends AbstractCommand<List<String>> {
   @CommandLine.Parameters(index = "0", arity = "0..1", description = "Organization ID")

@@ -875,13 +875,13 @@ public interface MessageProvider {
   @Message(id = 440, value = "Configuration change operation cancelled")
   String projectConfigChangesCancelled();
 
-  @Message(id = 441, value = "No quota items found")
+  @Message(id = 441, value = "No quotas found")
   String projectQuotaItemsListEmpty();
 
-  @Message(id = 442, value = "No quota items are at or above the specified usage threshold.")
+  @Message(id = 442, value = "No quotas are at or above the specified usage threshold.")
   String projectQuotaNoItemsWithinThreshold();
 
-  @Message(id = 443, value = "Cloud not find quota item with a given name")
+  @Message(id = 443, value = "Cloud not find quota with a given name")
   String projectQuotaItemNotFound();
 
   @Message(id = 444, value = "New quota limit must be higher than the current limit")

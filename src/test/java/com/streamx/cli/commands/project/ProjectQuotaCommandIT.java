@@ -59,7 +59,7 @@ class ProjectQuotaCommandIT extends CliBaseIT {
 
   @Test
   void shouldShowProjectQuotaItems() throws Exception {
-    ProcessResult result = exec("project", "quota", "list", PROJECT, "--org", ORG);
+    ProcessResult result = exec("project", "quota", "list", "--project", PROJECT, "--org", ORG);
 
     result.assertSuccess();
     assertThat(platform.getRequests()).containsExactly("GET " + QUOTA_PATH);
@@ -87,10 +87,24 @@ class ProjectQuotaCommandIT extends CliBaseIT {
   }
 
   @Test
+  void shouldShowDashesWhenQuotaUsageIsMissing() throws Exception {
+    platform.returnQuotaItems("""
+        [
+          {"name":"count/clusteritems.streamx.com","used":null,"max":"4"}
+        ]
+        """);
+
+    ProcessResult result = exec("project", "quota", "list", "--project", PROJECT, "--org", ORG);
+
+    result.assertSuccess();
+    assertThat(quotaRows(result)).containsExactly(List.of(QUOTA_ITEM, "-", "4", "-"));
+  }
+
+  @Test
   void shouldShowMessageWhenProjectHasNoQuotaItems() throws Exception {
     platform.returnNoQuotaItems();
 
-    ProcessResult result = exec("project", "quota", "list", PROJECT, "--org", ORG);
+    ProcessResult result = exec("project", "quota", "list", "--project", PROJECT, "--org", ORG);
 
     result.assertSuccess();
     assertThat(platform.getRequests()).containsExactly("GET " + QUOTA_PATH);
@@ -103,11 +117,13 @@ class ProjectQuotaCommandIT extends CliBaseIT {
         [
           {"name":"count/serviceunititems.streamx.com","used":"4","max":"100"},
           {"name":"count/clusteritems.streamx.com","used":"3","max":"4"},
-          {"name":"count/configmapitems.streamx.com","used":"6","max":"5"}
+          {"name":"count/configmapitems.streamx.com","used":"6","max":"5"},
+          {"name":"count/endpointitems.streamx.com","used":"0","max":"0"},
+          {"name":"count/routeitems.streamx.com","used":"1","max":"0"}
         ]
         """);
 
-    ProcessResult result = exec("project", "quota", "list", PROJECT, "--org", ORG,
+    ProcessResult result = exec("project", "quota", "list", "--project", PROJECT, "--org", ORG,
         "--usage-threshold", "0.75");
 
     result.assertSuccess();
@@ -115,7 +131,23 @@ class ProjectQuotaCommandIT extends CliBaseIT {
     assertThat(result.stdout()).contains("NAME", "USED", "MAX", "STATUS");
     assertThat(quotaRows(result)).containsExactly(
         List.of("count/clusteritems.streamx.com", "3", "4", "Within limit"),
-        List.of("count/configmapitems.streamx.com", "6", "5", "Limit reached"));
+        List.of("count/configmapitems.streamx.com", "6", "5", "Limit reached"),
+        List.of("count/routeitems.streamx.com", "1", "0", "Limit reached"));
+  }
+
+  @Test
+  void shouldIncludeUnusedQuotaWithZeroLimitAtZeroThreshold() throws Exception {
+    platform.returnQuotaItems("""
+        [
+          {"name":"count/clusteritems.streamx.com","used":"0","max":"0"}
+        ]
+        """);
+
+    ProcessResult result = exec("project", "quota", "list", "--project", PROJECT, "--org", ORG,
+        "--usage-threshold", "0");
+
+    result.assertSuccess();
+    assertThat(quotaRows(result)).containsExactly(List.of(QUOTA_ITEM, "0", "0", "Limit reached"));
   }
 
   @Test
@@ -127,7 +159,7 @@ class ProjectQuotaCommandIT extends CliBaseIT {
         ]
         """);
 
-    ProcessResult result = exec("project", "quota", "list", PROJECT, "--org", ORG,
+    ProcessResult result = exec("project", "quota", "list", "--project", PROJECT, "--org", ORG,
         "--usage-threshold", "0.8");
 
     result.assertSuccess();
@@ -138,7 +170,7 @@ class ProjectQuotaCommandIT extends CliBaseIT {
   @ParameterizedTest
   @ValueSource(strings = {"-0.1", "1.1"})
   void shouldRejectUsageThresholdOutsideRange(String threshold) throws Exception {
-    ProcessResult result = exec("project", "quota", "list", PROJECT, "--org", ORG,
+    ProcessResult result = exec("project", "quota", "list", "--project", PROJECT, "--org", ORG,
         "--usage-threshold=" + threshold);
 
     result.assertExitCode(1);
@@ -148,7 +180,7 @@ class ProjectQuotaCommandIT extends CliBaseIT {
 
   @Test
   void shouldShowProjectQuotaAsJson() throws Exception {
-    ProcessResult result = exec("project", "quota", "list", PROJECT, "--org", ORG,
+    ProcessResult result = exec("project", "quota", "list", "--project", PROJECT, "--org", ORG,
         "--output", "json");
 
     result.assertSuccess();
@@ -247,12 +279,12 @@ class ProjectQuotaCommandIT extends CliBaseIT {
   }
 
   @Test
-  void shouldRequireQuotaItemName() throws Exception {
+  void shouldRequireQuotaName() throws Exception {
     ProcessResult result = exec("project", "quota", "request-increase",
         "--org", ORG, "--project", PROJECT, "--limit", "8", "--justification", JUSTIFICATION);
 
     result.assertExitCode(2);
-    assertThat(result.stderr()).contains("Missing required parameter: '<quotaItemName>'");
+    assertThat(result.stderr()).contains("Missing required parameter: '<quotaName>'");
     assertThat(platform.getRequests()).isEmpty();
   }
 

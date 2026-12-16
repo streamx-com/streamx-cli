@@ -33,6 +33,10 @@ public class ProjectQuotaApi {
           int used = Integer.parseInt(quotaItem.getUsed());
           int max = Integer.parseInt(quotaItem.getMax());
 
+          if (max == 0) {
+            return used > 0 || threshold == 0;
+          }
+
           double currentUsage = (double) used / max;
           return currentUsage >= threshold;
         })

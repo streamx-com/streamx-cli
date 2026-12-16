@@ -2,13 +2,12 @@ package com.streamx.cli.commands.project.quota.requestincrease;
 
 import static com.streamx.cli.i18n.MessageProvider.msg;
 
+import com.streamx.cli.commands.project.ProjectScopedOptions;
 import com.streamx.cli.framework.AbstractSilentCommand;
 import com.streamx.cli.framework.CliException;
 import com.streamx.cli.framework.CommandResult;
-import com.streamx.cli.platform.OrgIdCompletionCandidates;
 import com.streamx.cli.platform.PlatformClients;
 import com.streamx.cli.platform.PlatformContext;
-import com.streamx.cli.platform.ProjectIdCompletionCandidates;
 import com.streamx.cli.platform.ProjectQuotaApi;
 import com.streamx.cli.platform.ProjectQuotaItemNameCompletionCandidates;
 import com.streamx.cli.platform.generated.model.ProjectQuotaItem;
@@ -19,28 +18,15 @@ import picocli.CommandLine;
     header = "Submit a request for a higher project quota limit"
 )
 public class RequestIncreaseCommand extends AbstractSilentCommand {
-  @CommandLine.Option(
-      names = "--org",
-      paramLabel = "<orgId>",
-      description = "Organization ID (defaults to the current organization)",
-      completionCandidates = OrgIdCompletionCandidates.class
-  )
-  public String orgId;
-
-  @CommandLine.Option(
-      names = "--project",
-      paramLabel = "<projectId>",
-      description = "Project ID (defaults to the current project)",
-      completionCandidates = ProjectIdCompletionCandidates.class
-  )
-  public String projectId;
+  @CommandLine.Mixin
+  ProjectScopedOptions scope;
 
   @CommandLine.Parameters(
       index = "0",
-      description = "Name of the quota item to increase",
+      description = "Name of the quota to increase",
       completionCandidates = ProjectQuotaItemNameCompletionCandidates.class
   )
-  public String quotaItemName;
+  public String quotaName;
 
   @CommandLine.Option(
       names = "--limit",
@@ -60,14 +46,13 @@ public class RequestIncreaseCommand extends AbstractSilentCommand {
 
   @Override
   public CommandResult<Void> runCommand() {
-    PlatformContext.OrgProject context = PlatformContext.orgAndProject(orgId, projectId);
-    orgId = context.org();
-    projectId = context.project();
+    PlatformContext.OrgProject context = PlatformContext
+        .orgAndProject(scope.orgId, scope.projectId);
 
     try (PlatformClients client = PlatformClients.fromConfig()) {
       ProjectQuotaApi api = new ProjectQuotaApi(client);
 
-      ProjectQuotaItem quotaItem = api.quotaItem(orgId, projectId, quotaItemName);
+      ProjectQuotaItem quotaItem = api.quotaItem(context.org(), context.project(), quotaName);
       if (quotaItem == null) {
         throw new CliException(msg.projectQuotaItemNotFound());
       }
@@ -76,8 +61,8 @@ public class RequestIncreaseCommand extends AbstractSilentCommand {
         throw new CliException(msg.projectQuotaNewLimitMustBeHigher());
       }
 
-      api.requestQuotaIncrease(orgId, projectId,
-          quotaItemName, newQuotaLimit, increaseBusinessJustification);
+      api.requestQuotaIncrease(context.org(), context.project(),
+          quotaName, newQuotaLimit, increaseBusinessJustification);
 
       System.err.println(msg.projectQuotaIncreaseRequestSubmitted());
       return new CommandResult<>(null);

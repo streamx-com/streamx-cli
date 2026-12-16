@@ -76,7 +76,7 @@ class CompletionCommandIT extends CliBaseIT {
 
     result.assertSuccess();
     assertThat(result.stdout()).contains(
-        "':Name of the quota item to increase:($(streamx __complete-quota-item-names "
+        "':Name of the quota to increase:($(streamx __complete-quota-item-names "
             + "\"${words[${words[(i)--org]}+1]}\" \"${words[${words[(i)--project]}+1]}\" "
             + "2>/dev/null))'");
   }
