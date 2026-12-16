@@ -43,8 +43,14 @@ class StreamxHelpTest {
     String name;
 
     @CommandLine.Parameters(index = "1..*", arity = "0..*", paramLabel = "<clusterId>",
-        description = "Clusters")
+        description = {"Clusters", "  Default: all clusters"})
     List<String> clusters;
+
+    @CommandLine.Option(names = "--internal", hidden = true, defaultValue = "private-value")
+    String internal;
+
+    @CommandLine.Option(names = "--preview", description = "Preview", defaultValue = "false")
+    boolean preview;
 
     @CommandLine.Option(names = "--tags", split = ",", paramLabel = "<tag>", description = "Tags")
     List<String> tags;
@@ -88,6 +94,33 @@ class StreamxHelpTest {
   }
 
   @Test
+  void formatsDefaultsOnceInHelpAndMarkdown(@TempDir Path outputDir) throws IOException {
+    CommandLine root = new CommandLine(new RootCommand()).setHelpFactory(StreamxHelp::new);
+    StreamxHelp.applyCustomSynopses(root);
+    CommandLine create = root.getSubcommands().get("create");
+    create.setUsageHelpWidth(60);
+    root.getSubcommands().values().forEach(command ->
+        command.getCommandSpec().addOption(CommandLine.Model.OptionSpec.builder("--hidden-shared")
+            .hidden(true).defaultValue("hidden-value").build()));
+
+    assertThat(create.getUsageMessage(CommandLine.Help.Ansi.OFF))
+        .containsOnlyOnce("Default: text")
+        .contains("Default: all clusters", "Environment: STREAMX_HOME",
+            "Environment: STREAMX_CONTEXT")
+        .doesNotContain("Default: false", "--internal", "private-value");
+
+    MarkdownDocsGenerator.generate(root, outputDir);
+    assertThat(Files.readString(outputDir.resolve("create.md")))
+        .contains("Clusters<br />Default: all clusters")
+        .doesNotContain("Default: false", "--internal", "private-value");
+    assertThat(Files.readString(outputDir.resolve("global-options.md")))
+        .containsOnlyOnce("Default: text")
+        .doesNotContain("--hidden-shared", "hidden-value")
+        .contains("Default: \\~/.streamx<br />Environment: STREAMX\\_HOME",
+            "Default: active context", "<br />Environment: STREAMX\\_CONTEXT");
+  }
+
+  @Test
   void requiredOptionsAreSpelledOutInTheHelpSynopsis() {
     CommandLine commandLine = new CommandLine(new RootCommand());
 
@@ -114,14 +147,14 @@ class StreamxHelpTest {
         .contains("| Option | Required | Description |\n"
             + "| --- | --- | --- |\n"
             + "| `-r, --role=<role>` | yes | Role to grant |\n"
-            + "| `--file=<path>` | no | Mesh file (default `mesh.yaml`) |\n"
+            + "| `--file=<path>` | no | Mesh file<br />Default: mesh.yaml |\n"
             + "| `--org=<orgId>` | no | Organization |\n");
 
     assertThat(Files.readString(outputDir.resolve("create.md")))
         .contains("streamx create [--repository-uri=<uri> --repository-branch=<branch>] [options]"
             + " <name> [<clusterId>...]")
         .contains("| `--repository-branch=<branch>` | no | Branch |")
-        .contains("| `<clusterId>...` | no | Clusters |")
+        .contains("| `<clusterId>...` | no | Clusters<br />Default: all clusters |")
         .contains("| `--tags=<tag>[,...]` | no | Tags |");
   }
 

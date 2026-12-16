@@ -16,6 +16,7 @@ import java.util.TreeMap;
 import java.util.stream.Collectors;
 import picocli.CommandLine;
 import picocli.CommandLine.Model.ArgGroupSpec;
+import picocli.CommandLine.Model.ArgSpec;
 import picocli.CommandLine.Model.CommandSpec;
 import picocli.CommandLine.Model.OptionSpec;
 import picocli.CommandLine.Model.PositionalParamSpec;
@@ -182,7 +183,7 @@ public final class MarkdownDocsGenerator {
     for (PositionalParamSpec positional : positionals) {
       md.append("| `").append(StreamxHelp.valueLabel(positional)).append("` | ")
           .append(positional.arity().min() > 0 ? "yes" : "no").append(" | ")
-          .append(cell(join(positional.description()))).append(" |\n");
+          .append(descriptionCell(positional)).append(" |\n");
     }
     md.append("\n");
   }
@@ -200,7 +201,7 @@ public final class MarkdownDocsGenerator {
     for (OptionSpec option : options) {
       md.append("| ").append(optionCell(option))
           .append(" | ").append(StreamxHelp.isRequired(option) ? "yes" : "no")
-          .append(" | ").append(cell(join(option.description()))).append(defaultNote(option))
+          .append(" | ").append(descriptionCell(option))
           .append(" |\n");
     }
     md.append("\n");
@@ -222,6 +223,7 @@ public final class MarkdownDocsGenerator {
     Map<String, CommandLine> children = visibleSubcommands(commandLine);
     if (children.isEmpty()) {
       into.add(commandLine.getCommandSpec().options().stream()
+          .filter(option -> !option.hidden())
           .map(MarkdownDocsGenerator::primaryName)
           .collect(Collectors.toCollection(java.util.LinkedHashSet::new)));
       return;
@@ -244,7 +246,7 @@ public final class MarkdownDocsGenerator {
     shared.values().stream()
         .sorted(Comparator.comparing(MarkdownDocsGenerator::primaryName))
         .forEach(option -> md.append("| ").append(optionCell(option))
-            .append(" | ").append(cell(join(option.description()))).append(" |\n"));
+            .append(" | ").append(descriptionCell(option)).append(" |\n"));
     Files.writeString(outputDir.resolve(GLOBAL_OPTIONS_PAGE + ".md"), md.toString(),
         StandardCharsets.UTF_8);
     return 1;
@@ -253,6 +255,7 @@ public final class MarkdownDocsGenerator {
   private static void collectSharedOptionSpecs(CommandLine commandLine,
       Map<String, OptionSpec> into) {
     commandLine.getCommandSpec().options().stream()
+        .filter(option -> !option.hidden())
         .filter(option -> globalOptionNames.contains(primaryName(option)))
         .forEach(option -> into.putIfAbsent(primaryName(option), option));
     visibleSubcommands(commandLine).values()
@@ -293,10 +296,13 @@ public final class MarkdownDocsGenerator {
     return "`" + names + value + "`";
   }
 
-  /** The declared default, if any, e.g. the mesh file {@code local run} uses without -f. */
-  private static String defaultNote(OptionSpec option) {
-    String value = StreamxHelp.defaultValue(option);
-    return value == null ? "" : " (default `" + value + "`)";
+  private static String descriptionCell(ArgSpec argument) {
+    String description = Arrays.stream(argument.description())
+        .map(String::strip)
+        .map(MarkdownDocsGenerator::cell)
+        .collect(Collectors.joining("<br />"));
+    String value = StreamxHelp.defaultValue(argument);
+    return value == null ? description : description + "<br />Default: " + cell(value);
   }
 
   /** Options specific to this command - the ones inherited by every command are excluded. */
@@ -329,10 +335,6 @@ public final class MarkdownDocsGenerator {
   private static String globalOptionsLink(List<String> fullPath, boolean isGroup) {
     int up = Math.max(0, fullPath.size() - (isGroup ? 1 : 2));
     return "../".repeat(up) + GLOBAL_OPTIONS_PAGE + ".md";
-  }
-
-  private static String join(String[] lines) {
-    return lines == null ? "" : String.join(" ", lines).strip();
   }
 
   private static String firstLine(String[] lines) {

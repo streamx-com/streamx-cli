@@ -5,6 +5,7 @@ import static com.streamx.cli.i18n.MessageProvider.msg;
 import com.streamx.cli.framework.AbstractSilentCommand;
 import com.streamx.cli.framework.CliException;
 import com.streamx.cli.framework.CommandResult;
+import com.streamx.cli.framework.StreamxHelp;
 import com.streamx.cli.platform.OrgIdCompletionCandidates;
 import com.streamx.cli.platform.PlatformClients;
 import com.streamx.cli.platform.PlatformContext;
@@ -37,7 +38,7 @@ public class GenerateSshKeyCommand extends AbstractSilentCommand {
   @CommandLine.Option(
       names = "--org",
       paramLabel = "<orgId>",
-      description = "Organization ID (defaults to the current organization)",
+      description = {"Organization ID", StreamxHelp.ORG_DEFAULT, StreamxHelp.ORG_ENV},
       completionCandidates = OrgIdCompletionCandidates.class
   )
   public String orgId;

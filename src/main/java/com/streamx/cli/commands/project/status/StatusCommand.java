@@ -2,6 +2,7 @@ package com.streamx.cli.commands.project.status;
 
 import com.streamx.cli.framework.AbstractCommand;
 import com.streamx.cli.framework.CommandResult;
+import com.streamx.cli.framework.StreamxHelp;
 import com.streamx.cli.framework.TextTable;
 import com.streamx.cli.platform.OrgIdCompletionCandidates;
 import com.streamx.cli.platform.PlatformClients;
@@ -22,7 +23,7 @@ public class StatusCommand extends AbstractCommand<ProjectStatus> {
   @CommandLine.Option(
       names = "--org",
       paramLabel = "<orgId>",
-      description = "Organization ID (defaults to the current organization)",
+      description = {"Organization ID", StreamxHelp.ORG_DEFAULT, StreamxHelp.ORG_ENV},
       completionCandidates = OrgIdCompletionCandidates.class
   )
   public String orgId;
@@ -30,7 +31,7 @@ public class StatusCommand extends AbstractCommand<ProjectStatus> {
   @CommandLine.Parameters(
       index = "0",
       arity = "0..1",
-      description = "Project ID (defaults to the current project)",
+      description = {"Project ID", StreamxHelp.PROJECT_DEFAULT, StreamxHelp.PROJECT_ENV},
       completionCandidates = ProjectIdCompletionCandidates.class
   )
   public String projectId;
