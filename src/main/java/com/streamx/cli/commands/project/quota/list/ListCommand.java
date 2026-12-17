@@ -41,13 +41,18 @@ public class ListCommand extends AbstractCommand<List<ProjectQuotaItem>> {
     return TextTable.render(
         List.of("NAME", "USED", "MAX", "STATUS"),
         quotaItems.stream()
-            .map(cluster -> Arrays.asList(
-                cluster.getName(),
-                cluster.getUsed(),
-                cluster.getMax(),
-                cluster.getUsed() == null ? "-" :
-                    Integer.parseInt(cluster.getUsed()) >= Integer.parseInt(cluster.getMax())
-                    ? "Limit reached" : "Within limit"))
+            .map(cluster -> {
+              Integer used = cluster.getUsed() == null ? null : Integer.parseInt(cluster.getUsed());
+              Integer max = Integer.parseInt(cluster.getMax());
+
+              return Arrays.asList(
+                  cluster.getName(),
+                  cluster.getUsed(),
+                  cluster.getMax(),
+                  used == null ? "-" :
+                      used.equals(max) ? "Quota reached" :
+                          used > max ? "Quota exceeded" : "Within quota");
+            })
             .toList());
   }
 

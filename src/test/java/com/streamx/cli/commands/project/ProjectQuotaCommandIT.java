@@ -65,9 +65,9 @@ class ProjectQuotaCommandIT extends CliBaseIT {
     assertThat(platform.getRequests()).containsExactly("GET " + QUOTA_PATH);
     assertThat(result.stdout()).contains("NAME", "USED", "MAX", "STATUS");
     assertThat(quotaRows(result)).contains(
-        List.of("count/clusteritems.streamx.com", "4", "4", "Limit reached"),
-        List.of("count/configmapitems.streamx.com", "6", "5", "Limit reached"),
-        List.of("count/serviceunititems.streamx.com", "4", "100", "Within limit"));
+        List.of("count/clusteritems.streamx.com", "4", "4", "Quota reached"),
+        List.of("count/configmapitems.streamx.com", "6", "5", "Quota exceeded"),
+        List.of("count/serviceunititems.streamx.com", "4", "100", "Within quota"));
   }
 
   @Test
@@ -81,9 +81,9 @@ class ProjectQuotaCommandIT extends CliBaseIT {
     assertThat(platform.getRequests()).containsExactly("GET " + QUOTA_PATH);
     assertThat(result.stdout()).contains("NAME", "USED", "MAX", "STATUS");
     assertThat(quotaRows(result)).contains(
-        List.of("count/clusteritems.streamx.com", "4", "4", "Limit reached"),
-        List.of("count/configmapitems.streamx.com", "6", "5", "Limit reached"),
-        List.of("count/serviceunititems.streamx.com", "4", "100", "Within limit"));
+        List.of("count/clusteritems.streamx.com", "4", "4", "Quota reached"),
+        List.of("count/configmapitems.streamx.com", "6", "5", "Quota exceeded"),
+        List.of("count/serviceunititems.streamx.com", "4", "100", "Within quota"));
   }
 
   @Test
@@ -130,9 +130,9 @@ class ProjectQuotaCommandIT extends CliBaseIT {
     assertThat(platform.getRequests()).containsExactly("GET " + QUOTA_PATH);
     assertThat(result.stdout()).contains("NAME", "USED", "MAX", "STATUS");
     assertThat(quotaRows(result)).containsExactly(
-        List.of("count/clusteritems.streamx.com", "3", "4", "Within limit"),
-        List.of("count/configmapitems.streamx.com", "6", "5", "Limit reached"),
-        List.of("count/routeitems.streamx.com", "1", "0", "Limit reached"));
+        List.of("count/clusteritems.streamx.com", "3", "4", "Within quota"),
+        List.of("count/configmapitems.streamx.com", "6", "5", "Quota exceeded"),
+        List.of("count/routeitems.streamx.com", "1", "0", "Quota exceeded"));
   }
 
   @Test
@@ -147,7 +147,7 @@ class ProjectQuotaCommandIT extends CliBaseIT {
         "--usage-threshold", "0");
 
     result.assertSuccess();
-    assertThat(quotaRows(result)).containsExactly(List.of(QUOTA_ITEM, "0", "0", "Limit reached"));
+    assertThat(quotaRows(result)).containsExactly(List.of(QUOTA_ITEM, "0", "0", "Quota reached"));
   }
 
   @Test
