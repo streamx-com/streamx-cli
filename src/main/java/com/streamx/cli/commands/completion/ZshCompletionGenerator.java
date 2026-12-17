@@ -8,10 +8,12 @@ import com.streamx.cli.commands.settings.eventtemplates.TemplateIdCompletionCand
 import com.streamx.cli.config.ContextNameCompletionCandidates;
 import com.streamx.cli.platform.ClusterIdCompletionCandidates;
 import com.streamx.cli.platform.ContextProjectIdCompletionCandidates;
+import com.streamx.cli.platform.DomainCompletionCandidates;
 import com.streamx.cli.platform.InvitedEmailCompletionCandidates;
 import com.streamx.cli.platform.OrgIdCompletionCandidates;
 import com.streamx.cli.platform.OrgMemberIdCompletionCandidates;
 import com.streamx.cli.platform.ProjectIdCompletionCandidates;
+import com.streamx.cli.platform.StagedDomainCompletionCandidates;
 import java.io.File;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -34,6 +36,21 @@ public final class ZshCompletionGenerator {
   public static String generate(String programName, CommandLine commandLine) {
     StringBuilder sb = new StringBuilder();
     sb.append("#compdef ").append(programName).append("\n\n");
+    // Zsh completion words still contain shell quoting; remove it before forwarding values.
+    sb.append(CompletionScope.functions("${(@Q)words}", programName));
+    sb.append("""
+        _streamx_complete_domain_list() {
+          local -a args candidates
+          args=(__complete-domains "$(_streamx_completion_value --org)"
+                "$(_streamx_completion_value --project)")
+          if compset -P '*,'; then
+            args+=(--exclude="${IPREFIX%,}")
+          fi
+          candidates=("${(@f)$(_streamx_complete_scoped "${args[@]}" 2>/dev/null)}")
+          compadd -S '' -a candidates
+        }
+
+        """);
     generateFunction(sb, "_" + sanitize(programName), commandLine);
     sb.append("compdef _").append(sanitize(programName))
         .append(" ").append(programName).append("\n");
@@ -167,10 +184,13 @@ public final class ZshCompletionGenerator {
 
     if (shortName != null && longName != null) {
       String exclusion = "'(" + shortName + " " + longName + ")'";
-      return exclusion + "{" + shortName + "," + longName + "}"
+      return exclusion + "{" + shortName + "," + longName + (argSpec.isEmpty() ? "" : "=") + "}"
           + "'[" + escape(desc) + "]" + argSpec + "'";
     } else {
       String name = longName != null ? longName : shortName;
+      if (longName != null && !argSpec.isEmpty()) {
+        name += "=";
+      }
       return "'" + name + "[" + escape(desc) + "]" + argSpec + "'";
     }
   }
@@ -201,11 +221,25 @@ public final class ZshCompletionGenerator {
   }
 
   private static String getCompletionAction(PositionalParamSpec param) {
+    if (",".equals(param.splitRegex())
+        && param.completionCandidates() instanceof DomainCompletionCandidates) {
+      return "_streamx_complete_domain_list";
+    }
     return getCompletionAction(param.type(), null, param.completionCandidates());
   }
 
   private static String getCompletionAction(
       Class<?> type, OptionSpec opt, Iterable<String> completionCandidates) {
+    if (completionCandidates instanceof StagedDomainCompletionCandidates) {
+      return "($(_streamx_complete_scoped __complete-domains --staged "
+          + CompletionScope.value("--org") + " " + CompletionScope.value("--project")
+          + " 2>/dev/null))";
+    }
+    if (completionCandidates instanceof DomainCompletionCandidates) {
+      return "($(_streamx_complete_scoped __complete-domains "
+          + CompletionScope.value("--org") + " " + CompletionScope.value("--project")
+          + " 2>/dev/null))";
+    }
     if (completionCandidates instanceof RegisteredTemplateIdCompletionCandidates) {
       return "($(streamx __complete-registered-template-ids 2>/dev/null))";
     }

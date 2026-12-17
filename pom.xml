@@ -321,6 +321,7 @@
                   <artifactId>streamx-platform-aggregated-openapi</artifactId>
                   <version>${aggregated-openapi.version}</version>
                   <type>jar</type>
+                  <overWrite>true</overWrite>
                   <includes>META-INF/openapi/openapi.yaml</includes>
                   <outputDirectory>${project.basedir}/src/main/openapi</outputDirectory>
                   <fileMappers>
@@ -422,6 +423,8 @@
           <forkCount>${surefire.forkCount}</forkCount>
           <reuseForks>false</reuseForks>
           <redirectTestOutputToFile>${test.output.toFile}</redirectTestOutputToFile>
+          <!-- Tests supply their own credentials; never inherit a developer's token. -->
+          <excludedEnvironmentVariables>STREAMX_PLATFORM_TOKEN</excludedEnvironmentVariables>
           <systemPropertyVariables>
             <java.util.logging.manager>org.jboss.logmanager.LogManager</java.util.logging.manager>
           </systemPropertyVariables>
@@ -446,6 +449,8 @@
           <forkCount>${it.forkCount}</forkCount>
           <reuseForks>false</reuseForks>
           <redirectTestOutputToFile>${test.output.toFile}</redirectTestOutputToFile>
+          <!-- Also isolates native CLI subprocesses launched by integration tests. -->
+          <excludedEnvironmentVariables>STREAMX_PLATFORM_TOKEN</excludedEnvironmentVariables>
           <systemPropertyVariables>
             <java.util.logging.manager>org.jboss.logmanager.LogManager</java.util.logging.manager>
           </systemPropertyVariables>

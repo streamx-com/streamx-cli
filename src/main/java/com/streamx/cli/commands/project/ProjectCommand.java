@@ -4,6 +4,7 @@ import com.streamx.cli.commands.project.clusters.ClustersCommand;
 import com.streamx.cli.commands.project.config.ConfigCommand;
 import com.streamx.cli.commands.project.create.CreateCommand;
 import com.streamx.cli.commands.project.delete.DeleteCommand;
+import com.streamx.cli.commands.project.domains.DomainsCommand;
 import com.streamx.cli.commands.project.get.GetCommand;
 import com.streamx.cli.commands.project.list.ListCommand;
 import com.streamx.cli.commands.project.repo.RepoCommand;
@@ -20,6 +21,7 @@ import picocli.CommandLine;
         ConfigCommand.class,
         CreateCommand.class,
         DeleteCommand.class,
+        DomainsCommand.class,
         GetCommand.class,
         ListCommand.class,
         RepoCommand.class,

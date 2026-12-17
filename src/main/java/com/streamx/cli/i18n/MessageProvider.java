@@ -874,4 +874,229 @@ public interface MessageProvider {
 
   @Message(id = 440, value = "Configuration change operation cancelled")
   String projectConfigChangesCancelled();
+
+  @Message(id = 441, value = "Domain '%s' is not configured for project '%s'")
+  String domainNotConfigured(String domain, String projectId);
+
+  @Message(id = 442, value = "No custom domains configured")
+  String domainsListEmpty();
+
+  String STAGING_CHANGES_NOTE = "This command stages the change without applying it.";
+  String STAGING_CHANGES_HELP = "See 'streamx project config changes --help' for next steps.";
+  String STAGING_CHANGES_GUIDANCE = "%n" + STAGING_CHANGES_NOTE + "%n" + STAGING_CHANGES_HELP;
+
+  @Message(id = 443, value = "Addition of domain '%s' staged for project '%s'."
+      + STAGING_CHANGES_GUIDANCE)
+  String domainAdded(String domain, String projectId);
+
+  @Message(id = 448, value = "Removal of domain '%s' staged for project '%s'."
+      + STAGING_CHANGES_GUIDANCE)
+  String domainRemoved(String domain, String projectId);
+
+  @Message(id = 451, value = "DNS checks for '%s' have already passed")
+  String domainDnsChecksAlreadyPassed(String domain);
+
+  @Message(id = 452, value = "Domain verification requested for '%s'")
+  String domainVerificationRequested(String domain);
+
+  @Message(id = 453, value = "Check progress with 'streamx project domains get %s'.")
+  String domainVerificationNextStep(String domain);
+
+  @Message(id = 454, value = "Waiting for DNS checks for '%s'...")
+  String domainDnsCheckWaiting(String domain);
+
+  @Message(id = 455, value = "Domain '%s' was removed from project '%s' while waiting")
+  String domainRemovedWhileWaiting(String domain, String projectId);
+
+  @Message(id = 456, value = "DNS checks for '%s' passed")
+  String domainDnsChecksPassed(String domain);
+
+  @Message(id = 457, value = "DNS checks for '%s' failed: %s")
+  String domainDnsChecksFailed(String domain, String reason);
+
+  @Message(id = 458, value = "Stopped waiting after %2$s. Run 'streamx project domains get %1$s' "
+      + "to see the current verification status.")
+  String domainVerificationWaitTimedOut(String domain, String timeout);
+
+  @Message(id = 459, value = "DNS checks pending: %s")
+  String domainDnsChecksPending(String reason);
+
+  @Message(id = 460, value = "DNS checks pending: %s Next check: %s")
+  String domainDnsChecksPendingUntil(String reason, String nextCheckAt);
+
+  @Message(id = 461, value = "Invalid duration '%s': use whole seconds, minutes or hours, "
+      + "such as 90s, 10m or 1h")
+  String invalidDuration(String value);
+
+  @Message(id = 462, value = "Interrupted while waiting")
+  String domainsWaitInterrupted();
+
+  @Message(id = 463, value = "Ownership verification record is missing or has the wrong value.")
+  String domainReasonOwnershipRecordNotMatched();
+
+  @Message(id = 464, value = "ACME challenge record not found.")
+  String domainReasonAcmeDelegationRecordMissing();
+
+  @Message(id = 465, value = "ACME challenge record value does not match.")
+  String domainReasonAcmeDelegationRecordMismatch();
+
+  @Message(id = 466, value = "DNS lookup failed.")
+  String domainReasonDnsLookupFailed();
+
+  @Message(id = 467, value = "DNS checks timed out.")
+  String domainReasonDnsCheckWindowExpired();
+
+  @Message(id = 468, value = "Could not identify the project's organization.")
+  String domainReasonOrganizationNotResolved();
+
+  @Message(id = 469, value = "Could not add the domain. Fix the following errors:%n%s")
+  String couldNotAddDomain(String details);
+
+  @Message(id = 524, value = "Domains: %s")
+  String domainsValidationError(String message);
+
+  @Message(id = 525, value = "Domain ID '%s': %s")
+  String domainIdValidationError(String id, String message);
+
+  @Message(id = 526, value = "Domain with ID '%s': %s")
+  String domainByIdValidationError(String id, String message);
+
+  @Message(id = 527, value = "Domain '%s': %s")
+  String domainNameValidationError(String domainName, String message);
+
+  @Message(id = 470, value = "Project '%s' was not found, or you do not have access to its "
+      + "domains")
+  String domainsNotFound(String projectId);
+
+  @Message(id = 471, value = "This platform does not support custom domains")
+  String domainsNotSupported();
+
+  @Message(id = 479, value = "DNS checks for '%s' have not passed yet. Add the required TXT "
+      + "and CNAME records at your DNS provider.")
+  String domainDnsChecksNotPassed(String domain);
+
+  @Message(id = 481, value = "The TLS certificate is not ready for domain '%s'.")
+  String domainTlsCertificateNotReady(String domain);
+
+  @Message(id = 482, value = "The certificate that StreamX serves for '%s' is not valid; contact "
+      + "support")
+  String domainTlsCertificateInvalid(String domain);
+
+  @Message(id = 483, value = "The TLS certificate for '%s' is ready.")
+  String domainTlsCertificateReady(String domain);
+
+  @Message(id = 484, value = "Could not check the TLS certificate for '%s'. Try again shortly.")
+  String domainTlsCertificateCheckFailed(String domain);
+
+  @Message(id = 523, value = "%s (%s): %s")
+  String domainRecordProblem(String record, String name, String status);
+
+  @Message(id = 485, value = "The ACME challenge record for '%1$s' is missing or incorrect. Run "
+      + "'streamx project domains get %1$s' for the required value.")
+  String domainAcmeDelegationRecordInvalid(String domain);
+
+  @Message(id = 488, value = "No mesh route uses domain '%s'.")
+  String domainNotInMeshRoutes(String domain);
+
+  @Message(id = 489, value = "DNS checks failed. Check the required DNS records with "
+      + "'streamx project domains get %1$s', then run "
+      + "'streamx project domains verify %1$s --wait'.")
+  String domainDnsChecksRetry(String domain);
+
+  @Message(id = 490, value = "Checking DNS records for '%s'.")
+  String domainCheckingDns(String domain);
+
+  @Message(id = 491, value = "Checking DNS records for '%s'. Next check: %s")
+  String domainCheckingDnsUntil(String domain, String nextCheckAt);
+
+  @Message(id = 492, value = "Unknown")
+  String domainStatusUnknown();
+
+  @Message(id = 493, value = "Checking DNS records")
+  String domainStatusCheckingDns();
+
+  @Message(id = 494, value = "DNS checks passed")
+  String domainStatusDnsChecksPassed();
+
+  @Message(id = 495, value = "DNS checks failed")
+  String domainStatusDnsChecksFailed();
+
+  @Message(id = 496, value = "DNS checks have not passed")
+  String domainStatusDnsChecksNotPassed();
+
+  @Message(id = 497, value = "No mesh route uses this domain")
+  String domainStatusNotInMeshRoutes();
+
+  @Message(id = 498, value = "ACME challenge record missing or incorrect")
+  String domainStatusAcmeDelegationRecordInvalid();
+
+  @Message(id = 499, value = "Invalid certificate")
+  String domainStatusTlsCertificateInvalid();
+
+  @Message(id = 500, value = "Ready")
+  String domainStatusTlsCertificateReady();
+
+  @Message(id = 501, value = "Check failed")
+  String domainStatusTlsCertificateCheckFailed();
+
+  @Message(id = 502, value = "In place")
+  String domainRecordStatusInPlace();
+
+  @Message(id = 503, value = "Record is missing")
+  String domainRecordStatusMissing();
+
+  @Message(id = 504, value = "Record mismatch")
+  String domainRecordStatusMismatch();
+
+  @Message(id = 505, value = "DNS lookup failed")
+  String domainRecordStatusLookupFailed();
+
+  @Message(id = 506, value = "Not ready")
+  String domainStatusTlsCertificateNotReady();
+
+  @Message(id = 507, value = "Ownership verification record")
+  String domainOwnershipRecordTitle();
+
+  @Message(id = 508, value = "ACME challenge record")
+  String domainAcmeRecordTitle();
+
+  @Message(id = 510, value = "DNS checks timed out")
+  String domainStatusDnsChecksTimedOut();
+
+  @Message(id = 509, value = "DNS record")
+  String domainRecordTitle();
+
+  @Message(id = 511,
+      value = "You don't have permissions to access domain setup details.")
+  String domainSetupRequiresEditor();
+
+  @Message(id = 512, value = "Expected id=domain, for example shop=shop.example.com. Got '%s'.")
+  String invalidDomainEntry(String entry);
+
+  @Message(id = 513, value = "Domain ID '%s' was specified more than once.")
+  String duplicateDomainId(String id);
+
+  @Message(id = 519, value = "You don't have permissions to change domains in project '%s'.")
+  String domainEditDenied(String project);
+
+  @Message(id = 520,
+      value = "You do not have permission to request domain verification in project '%s'.")
+  String domainVerificationDenied(String project);
+
+  @Message(id = 522, value = "You do not have permission to create projects in organization '%s'.")
+  String projectCreationDenied(String org);
+
+  @Message(id = 528, value = "DNS verification starts after you apply the staged changes.")
+  String domainVerificationAfterApply();
+
+  @Message(id = 529, value = "Add both records at your DNS provider.%n"
+      + "If your provider automatically appends the zone name, omit it from the record name.")
+  String domainDnsSetupInstructions();
+
+  @Message(id = 530, value = "Keep the CNAME record while using this domain with StreamX.%n"
+      + "If you use Cloudflare, set its proxy status to DNS only.")
+  String domainCnameInstructions();
+
+  @Message(id = 531, value = "The DNS status for '%s' is missing the TXT or CNAME check.")
+  String domainIncompleteDnsStatus(String domain);
 }
