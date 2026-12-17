@@ -33,8 +33,18 @@ class ZshCompletionIT extends CliBaseIT {
 
   @Test
   void shouldCompleteDomainAfterCommaInZoneFileSelection() throws Exception {
-    CompletionResult result = complete("streamx project domains get-zone-file blog,sh");
-    assertThat(result.matches()).containsExactlyInAnyOrder("blog,shop", "blog,shop.example.com");
+    CompletionResult result = complete(
+        "streamx project domains get-zone-file blog,news.example.com,sh");
+    assertThat(result.matches()).containsExactlyInAnyOrder("shop", "shop.example.com");
+    assertThat(result.calls()).containsExactly(
+        "<__complete-domains><><><--exclude=blog,news.example.com>");
+  }
+
+  @Test
+  void shouldKeepCompletedDomainsInOneArgument() throws Exception {
+    String command = "streamx project domains get-zone-file ";
+    CompletionResult result = complete(command + "oth\t,shop.");
+    assertThat(result.buffer()).isEqualTo(command + "other.example.com,shop.example.com");
   }
 
   @Test
@@ -152,7 +162,8 @@ class ZshCompletionIT extends CliBaseIT {
       List<String> lines = Files.readAllLines(matches);
       assertThat(lines).startsWith("READY").endsWith("DONE");
       return new CompletionResult(lines.subList(1, lines.size() - 1),
-          Files.readAllLines(calls), terminalOutput);
+          Files.readAllLines(calls), terminalOutput,
+          Files.readAllLines(directory.resolve("matches.log.buffer")).getFirst());
     } finally {
       if (process.isAlive()) {
         process.destroyForcibly().waitFor();
@@ -160,6 +171,7 @@ class ZshCompletionIT extends CliBaseIT {
     }
   }
 
-  private record CompletionResult(List<String> matches, List<String> calls, String output) {
+  private record CompletionResult(List<String> matches, List<String> calls, String output,
+                                  String buffer) {
   }
 }

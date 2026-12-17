@@ -109,14 +109,18 @@ class CompletionCommandIT extends CliBaseIT {
     try {
       Files.writeString(script, generated.stdout() + """
 
-          compopt() { :; }
+          nospace=false
+          compopt() { if [[ "$*" == "-o nospace" ]]; then nospace=true; fi; }
           streamx() {
             local IFS=' '
+            local domains='--context team __complete-domains so-alpha project-one'
             if [[ "$*" == *"__complete-org-ids" ]]; then
               printf '%s\n' so-alpha so-beta
             elif [[ "$*" == *"__complete-project-ids so-alpha" ]]; then
               printf '%s\n' project-one project-two
-            elif [[ "$*" == "--context team __complete-domains so-alpha project-one" ]]; then
+            elif [[ "$*" == "$domains" ]]; then
+              printf '%s\n' blog shop shop.example.com
+            elif [[ "$*" == "$domains --exclude=blog" ]]; then
               printf '%s\n' shop shop.example.com
             else
               return 1
@@ -127,10 +131,12 @@ class CompletionCommandIT extends CliBaseIT {
           COMP_CWORD=10
           _picocli_streamx_project_domains_get
           [[ "${COMPREPLY[*]}" == "shop shop.example.com" ]] || exit 1
+          [[ "$nospace" == false ]] || exit 6
           COMP_WORDS=(streamx project domains get-zone-file --context team --org so-alpha
-                      --project project-one blog,sh)
+                      --project project-one blog,)
           COMP_CWORD=10
           _picocli_streamx_project_domains_getzonefile
+          [[ "$nospace" == true ]] || exit 7
           [[ "${COMPREPLY[*]}" == "blog,shop blog,shop.example.com" ]] || exit 5
           COMP_WORDS=(streamx project domains get --org so-)
           COMP_CWORD=5

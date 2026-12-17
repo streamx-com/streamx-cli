@@ -38,6 +38,19 @@ public final class ZshCompletionGenerator {
     sb.append("#compdef ").append(programName).append("\n\n");
     // Zsh completion words still contain shell quoting; remove it before forwarding values.
     sb.append(CompletionScope.functions("${(@Q)words}", programName));
+    sb.append("""
+        _streamx_complete_domain_list() {
+          local -a args candidates
+          args=(__complete-domains "$(_streamx_completion_value --org)"
+                "$(_streamx_completion_value --project)")
+          if compset -P '*,'; then
+            args+=(--exclude="${IPREFIX%,}")
+          fi
+          candidates=("${(@f)$(_streamx_complete_scoped "${args[@]}" 2>/dev/null)}")
+          compadd -S '' -a candidates
+        }
+
+        """);
     generateFunction(sb, "_" + sanitize(programName), commandLine);
     sb.append("compdef _").append(sanitize(programName))
         .append(" ").append(programName).append("\n");
@@ -210,9 +223,7 @@ public final class ZshCompletionGenerator {
   private static String getCompletionAction(PositionalParamSpec param) {
     if (",".equals(param.splitRegex())
         && param.completionCandidates() instanceof DomainCompletionCandidates) {
-      return "($(_streamx_complete_list \"$PREFIX\" __complete-domains "
-          + CompletionScope.value("--org") + " " + CompletionScope.value("--project")
-          + " 2>/dev/null))";
+      return "_streamx_complete_domain_list";
     }
     return getCompletionAction(param.type(), null, param.completionCandidates());
   }

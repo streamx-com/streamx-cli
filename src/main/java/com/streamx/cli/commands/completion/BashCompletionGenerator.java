@@ -44,6 +44,22 @@ public final class BashCompletionGenerator {
     Map<String, String> functionToCommand = new HashMap<>();
     collect("_picocli_" + sanitize(programName), commandLine, functionToCommand);
     return CompletionScope.functions("${COMP_WORDS[@]}", programName)
+        + """
+        _streamx_complete_list() {
+          local word="$1" candidate
+          shift
+          if [[ "$word" != *,* ]]; then
+            _streamx_complete_scoped "$@"
+            return
+          fi
+          # Bash replaces the entire word, including the domains before the last comma.
+          local selected="${word%,*}"
+          _streamx_complete_scoped "$@" --exclude="$selected" | while IFS= read -r candidate; do
+            printf '%s,%s\\n' "$selected" "$candidate"
+          done
+        }
+
+        """
         + rewriteCompletions(picocliOutput, functionToCommand);
   }
 
@@ -122,7 +138,9 @@ public final class BashCompletionGenerator {
         continue;
       }
       if (line.trim().startsWith("positionals=$( compReplyArray ")) {
-        lines[i] = "      positionals=\"$("
+        String options = completionCmd.startsWith("_streamx_complete_list ")
+            ? "      compopt -o nospace 2>/dev/null || :\n" : "";
+        lines[i] = options + "      positionals=\"$("
             + completionCmd + " 2>/dev/null)\"";
       }
     }

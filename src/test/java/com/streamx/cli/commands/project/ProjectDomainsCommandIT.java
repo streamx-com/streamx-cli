@@ -100,6 +100,17 @@ class ProjectDomainsCommandIT extends CliBaseIT {
   }
 
   @Test
+  void shouldExcludeSelectedDomainsByIdOrName() throws Exception {
+    ProcessResult result = exec("__complete-domains", ORG, PROJECT, "--exclude=shop");
+    result.assertSuccess();
+    assertThat(result.stdout().lines().toList()).containsExactly("www", "www.example.com");
+
+    ProcessResult all = exec("__complete-domains", ORG, PROJECT, "--exclude=shop,WWW.example.com");
+    all.assertSuccess();
+    assertThat(all.stdout()).isBlank();
+  }
+
+  @Test
   void shouldCompleteDomainsFromEnvironmentScope() throws Exception {
     setEnv("STREAMX_ORG", ORG);
     setEnv("STREAMX_PROJECT", PROJECT);

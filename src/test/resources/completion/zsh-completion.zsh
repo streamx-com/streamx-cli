@@ -38,12 +38,12 @@ if [[ "$1" == --child ]]; then
     fi
     builtin compadd "$@"
   }
-  capture_completion() {
-    _main_complete
+  capture_buffer() {
+    print -r -- "$BUFFER" > "$MATCH_LOG.buffer"
     print -r -- DONE >> "$MATCH_LOG"
   }
-  zle -C capture-completion complete-word capture_completion
-  bindkey '^I' capture-completion
+  zle -N capture_buffer
+  bindkey '^X' capture_buffer
   print -r -- READY >> "$MATCH_LOG"
   return
 fi
@@ -70,5 +70,5 @@ wait_for() {
 MATCH_LOG="$3"
 zpty -w completion "source ${(q)0} --child ${(q)1} ${(q)2} ${(q)3} ${(q)5}"
 wait_for READY || exit 1
-zpty -w -n completion "$4"$'\t'
+zpty -w -n completion "$4"$'\t\x18'
 wait_for DONE || exit 1
