@@ -13,6 +13,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.attribute.PosixFilePermissions;
+import java.time.Instant;
 import java.util.Base64;
 import java.util.Properties;
 import org.junit.jupiter.api.AfterEach;
@@ -26,6 +27,18 @@ class ProjectRepoCommandIT extends CliBaseIT {
   private static final String PROJECT = "so-org-web-a1b2c";
   private static final String REPO_PATH =
       "/api/v1/organizations/" + ORG + "/projects/" + PROJECT + "/repository";
+
+  private static final String FIRST_COMMIT_ID = "abcdef0123456789abcdef0123456789abcdef01";
+  private static final String SECOND_COMMIT_ID = "1234567890abcdef1234567890abcdef12345678";
+  private static final String THIRD_COMMIT_ID = "fedcba9876543210fedcba9876543210fedcba98";
+  private static final String COMMITS = """
+      [
+        {"commitId":"%s","authorEmail":"dev@example.com","message":"Fix build",
+         "committedAt":"2026-01-02T12:34:56.789+02:00"},
+        {"commitId":"%s","authorEmail":"ops@example.com","message":"Deploy",
+         "committedAt":"2026-01-01T10:00:00Z"}
+      ]
+      """.formatted(FIRST_COMMIT_ID, SECOND_COMMIT_ID);
 
   private StubProjectServer platform;
 
@@ -113,6 +126,95 @@ class ProjectRepoCommandIT extends CliBaseIT {
 
     result.assertExitCode(1);
     assertThat(result.stderr()).contains("has no repository connected");
+  }
+
+  @Test
+  void commitsShowsShortenedCommitIdsAndTimestampsWithoutFractions() throws Exception {
+    platform.returnCommits(COMMITS);
+
+    ProcessResult result = repo("commits");
+
+    result.assertSuccess();
+    assertThat(platform.getRequests()).containsExactly("GET " + REPO_PATH + "/commits");
+    assertThat(result.stdout()).isEqualToNormalizingWhitespace("""
+        COMMIT ID  AUTHOR           MESSAGE    COMMITTED AT
+        abcdef0    dev@example.com  Fix build  2026-01-02T12:34:56+02:00
+        1234567    ops@example.com  Deploy     2026-01-01T10:00:00Z
+        """);
+  }
+
+  @Test
+  void quietCommitsPrintsFullIdsInRepositoryOrder() throws Exception {
+    platform.returnCommits(COMMITS);
+
+    ProcessResult result = repo("commits", "-q");
+
+    result.assertSuccess();
+    assertThat(result.stdout().lines()).containsExactly(FIRST_COMMIT_ID, SECOND_COMMIT_ID);
+  }
+
+  @Test
+  void commitsLimitReturnsOnlyTheFirstCommit() throws Exception {
+    platform.returnCommits(COMMITS);
+
+    ProcessResult result = repo("commits", "--limit", "1", "--quiet");
+
+    result.assertSuccess();
+    assertThat(result.stdout().lines()).containsExactly(FIRST_COMMIT_ID);
+  }
+
+  private void returnOneOldAndTwoRecentCommits() {
+    Instant now = Instant.now();
+    platform.returnCommits("""
+        [
+          {"commitId":"%s","committedAt":"%s"},
+          {"commitId":"%s","committedAt":"%s"},
+          {"commitId":"%s","committedAt":"%s"}
+        ]
+        """.formatted(FIRST_COMMIT_ID, now.minusSeconds(7200),
+        SECOND_COMMIT_ID, now.minusSeconds(600), THIRD_COMMIT_ID, now));
+  }
+
+  @Test
+  void commitsSinceReturnsAllCommitsWithinTheDuration() throws Exception {
+    returnOneOldAndTwoRecentCommits();
+
+    ProcessResult result = repo("commits", "--since", "1h", "--quiet");
+
+    result.assertSuccess();
+    assertThat(result.stdout().lines()).containsExactly(SECOND_COMMIT_ID, THIRD_COMMIT_ID);
+  }
+
+  @Test
+  void commitsFiltersByAgeBeforeApplyingLimit() throws Exception {
+    returnOneOldAndTwoRecentCommits();
+
+    ProcessResult result = repo("commits", "--since", "1h", "--limit", "1", "--quiet");
+
+    result.assertSuccess();
+    assertThat(result.stdout().lines()).containsExactly(SECOND_COMMIT_ID);
+  }
+
+  @Test
+  void commitsReportsEmptyHistoryUnlessQuiet() throws Exception {
+    platform.returnCommits("[]");
+
+    ProcessResult result = repo("commits");
+    result.assertSuccess();
+    assertThat(result.stdout().strip()).isEqualTo(msg.projectCommitsListEmpty());
+
+    ProcessResult quiet = repo("commits", "--quiet");
+    quiet.assertSuccess();
+    assertThat(quiet.stdout()).isBlank();
+  }
+
+  @Test
+  void commitsRejectsInvalidDurationBeforeCallingPlatform() throws Exception {
+    ProcessResult result = repo("commits", "--since", "1w");
+
+    result.assertExitCode(2);
+    assertThat(result.stderr()).contains(msg.invalidDuration("1w"));
+    assertThat(platform.getRequests()).isEmpty();
   }
 
   @Test

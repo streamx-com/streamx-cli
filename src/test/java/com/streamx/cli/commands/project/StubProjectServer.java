@@ -20,6 +20,7 @@ public class StubProjectServer implements AutoCloseable {
   private volatile int forcedStatus;
   private volatile String forcedBody = "";
   private volatile boolean empty;
+  private volatile String commits = "[]";
   private volatile boolean repositoryConnected = true;
   private volatile boolean sshKeyExists;
   private volatile boolean noClusters;
@@ -72,6 +73,10 @@ public class StubProjectServer implements AutoCloseable {
 
   public void returnQuotaItems(String quotaItems) {
     this.quotaItems = quotaItems;
+  }
+
+  public void returnCommits(String commits) {
+    this.commits = commits;
   }
 
   public void returnNoRepository() {
@@ -162,7 +167,9 @@ public class StubProjectServer implements AutoCloseable {
 
   private void handleRepository(HttpExchange exchange, String method, String path)
       throws IOException {
-    if (path.endsWith("/repository/ssh-key/generate-key-pair")) {
+    if (method.equals("GET") && path.endsWith("/repository/commits")) {
+      respond(exchange, 200, commits);
+    } else if (path.endsWith("/repository/ssh-key/generate-key-pair")) {
       respond(exchange, 200,
           "{\"privateKey\":\"GENERATED-PRIVATE\",\"publicKey\":\"ssh-ed25519 GENERATED-PUBLIC\"}");
     } else if (path.endsWith("/repository/ssh-key/exists")) {

@@ -901,4 +901,11 @@ public interface MessageProvider {
 
   @Message(id = 449, value = "Within quota")
   String projectQuotaWithinLimit();
+
+  @Message(id = 450, value = "Invalid duration '%s': use whole seconds, minutes, hours or days, "
+      + "such as 90s, 10m, 1h or 2d")
+  String invalidDuration(String value);
+
+  @Message(id = 451, value = "No commits found")
+  String projectCommitsListEmpty();
 }
