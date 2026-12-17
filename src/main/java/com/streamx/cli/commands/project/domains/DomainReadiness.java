@@ -102,13 +102,14 @@ public final class DomainReadiness {
 
   private static String getProgress(ProjectDomainView domain) {
     String reason = DomainsSupport.describeDnsCheckReason(domain.failureReason());
+    String nextCheck = DomainsSupport.formatTimestamp(domain.nextCheckAt());
     if (reason == null) {
-      return domain.nextCheckAt() == null
+      return nextCheck == null
           ? msg.domainCheckingDns(domain.domain())
-          : msg.domainCheckingDnsUntil(domain.domain(), domain.nextCheckAt());
+          : msg.domainCheckingDnsUntil(domain.domain(), nextCheck);
     }
-    return domain.nextCheckAt() == null
+    return nextCheck == null
         ? msg.domainDnsChecksPending(reason)
-        : msg.domainDnsChecksPendingUntil(reason, domain.nextCheckAt());
+        : msg.domainDnsChecksPendingUntil(reason, nextCheck);
   }
 }

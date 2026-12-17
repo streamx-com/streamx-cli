@@ -16,6 +16,16 @@ import org.junit.jupiter.api.Test;
 class DomainsSupportTest {
 
   @Test
+  void timestampsKeepSecondsAndTimeZoneWithoutRounding() {
+    assertThat(DomainsSupport.formatTimestamp("2026-10-29T08:05:00.999999999Z"))
+        .isEqualTo("2026-10-29T08:05:00Z");
+    assertThat(DomainsSupport.formatTimestamp("2026-10-29T08:05:12.123+02:00"))
+        .isEqualTo("2026-10-29T08:05:12+02:00");
+    assertThat(DomainsSupport.formatTimestamp(null)).isNull();
+    assertThat(DomainsSupport.formatTimestamp("unknown")).isEqualTo("unknown");
+  }
+
+  @Test
   void domainsAreFoundByIdOrDomain() {
     ProjectDomainView shop = domain("shop", "shop.example.com");
     ProjectDomainView www = domain("www", "www.example.com");

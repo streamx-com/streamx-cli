@@ -17,6 +17,7 @@ import java.io.IOException;
 import java.io.OutputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 import java.util.Properties;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -138,6 +139,22 @@ class ProjectDomainsCommandIT extends CliBaseIT {
             + "2026-10-29T08:05:00Z")
         .containsPattern("www\\s+www\\.example\\.com\\s+DNS checks passed\\s+-\\s+-");
     assertThat(platform.getRequests()).containsExactly(GET);
+  }
+
+  @Test
+  void shouldOmitFractionalSecondsOnlyInTextOutput() throws Exception {
+    String timestamp = "2026-10-29T08:05:00.123456Z";
+    platform.applied(SHOP_PENDING.replace("2026-10-29T08:05:00Z", timestamp));
+
+    ProcessResult text = domains("list");
+    text.assertSuccess();
+    assertThat(text.stdout()).contains("2026-10-29T08:05:00Z").doesNotContain(timestamp);
+
+    for (String format : List.of("json", "yaml")) {
+      ProcessResult structured = domains("list", "-o", format);
+      structured.assertSuccess();
+      assertThat(structured.stdout()).contains(timestamp);
+    }
   }
 
   @Test

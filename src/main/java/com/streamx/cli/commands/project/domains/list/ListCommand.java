@@ -63,7 +63,8 @@ public class ListCommand extends AbstractCommand<List<ProjectDomainView>> {
                 DomainsSupport.dnsChecksTimedOut(domain) ? null
                     : DomainsSupport.describeDnsCheckReason(domain.failureReason()),
                 // Verified and failed domains are not checked again.
-                domain.dnsChecksPassed() || domain.failed() ? null : domain.nextCheckAt()))
+                domain.dnsChecksPassed() || domain.failed()
+                    ? null : DomainsSupport.formatTimestamp(domain.nextCheckAt())))
             .toList());
   }
 

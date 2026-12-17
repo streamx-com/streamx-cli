@@ -17,6 +17,9 @@ import com.streamx.cli.platform.generated.model.ProjectDomainDnsRecordsDnsRecord
 import com.streamx.cli.platform.generated.model.VerifyDomain200Response.StateEnum;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.OffsetDateTime;
+import java.time.format.DateTimeFormatter;
+import java.time.format.DateTimeParseException;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -173,6 +176,18 @@ public final class DomainsSupport {
     return describeVerificationState(domain.state());
   }
 
+  public static String formatTimestamp(String timestamp) {
+    if (timestamp == null) {
+      return null;
+    }
+    try {
+      return OffsetDateTime.parse(timestamp).withNano(0)
+          .format(DateTimeFormatter.ISO_OFFSET_DATE_TIME);
+    } catch (DateTimeParseException e) {
+      return timestamp;
+    }
+  }
+
   public static DetailsView domainDetails(ProjectDomainView domain) {
     return domainDetails(DomainStatusView.fromSavedStatus(domain), describeDnsCheckState(domain));
   }
@@ -191,9 +206,9 @@ public final class DomainsSupport {
         .row("DNS checks", dnsChecks)
         .row("Details", describeDnsCheckReason(domain.failureReason()))
         .row("Attempts", domain.attempts() == null ? null : domain.attempts().toString())
-        .row("Last checked", domain.lastCheckedAt())
-        .row("Next check", domain.nextCheckAt())
-        .row("Verified at", domain.verifiedAt());
+        .row("Last checked", formatTimestamp(domain.lastCheckedAt()))
+        .row("Next check", formatTimestamp(domain.nextCheckAt()))
+        .row("Verified at", formatTimestamp(domain.verifiedAt()));
   }
 
   public static String formatDomain(DomainView domain) {
@@ -207,7 +222,7 @@ public final class DomainsSupport {
     DetailsView summary = DomainsSupport.domainDetails(status);
     if (status.tlsCertificate() != null) {
       summary.row("TLS certificate", DomainsSupport.describeTlsCertificate(status.tlsCertificate()))
-          .row("Live check at", status.checkedAt());
+          .row("Live check at", formatTimestamp(status.checkedAt()));
     }
     TextList records = new TextList();
     boolean needsDnsUpdate = false;
