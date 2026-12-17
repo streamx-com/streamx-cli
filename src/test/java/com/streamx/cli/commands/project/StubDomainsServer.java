@@ -184,7 +184,7 @@ public class StubDomainsServer implements AutoCloseable {
       String id = field(body, "id");
       String host = field(body, "domain");
       if (staged.containsKey(id) && !host.equals(staged.get(id))) {
-        respond(exchange, 400, "{\"errorMessage\":\"Domain ID is already in use\"}");
+        respond(exchange, 400, "{\"errorMessage\":\"This domain ID is already in use.\"}");
         return;
       }
       staged.put(id, host);

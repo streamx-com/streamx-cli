@@ -279,7 +279,7 @@ class ProjectDomainsCommandIT extends CliBaseIT {
     ProcessResult result = domains("add", "shop", "blog.example.com");
 
     result.assertExitCode(1);
-    assertThat(result.stderr()).contains("Domain ID is already in use");
+    assertThat(result.stderr()).contains("This domain ID is already in use.");
     assertThat(platform.getRequests()).containsExactly(ADD);
   }
 
@@ -290,6 +290,23 @@ class ProjectDomainsCommandIT extends CliBaseIT {
     result.assertSuccess();
     assertThat(platform.getRequests()).containsExactly(ADD);
     assertThat(result.stdout()).contains("shop.example.com");
+  }
+
+  @Test
+  void shouldExplainWhenADomainIsAlreadyStaged() throws Exception {
+    platform.failAddsWith(400, """
+        {"errorCode":400,"errorMessage":"Validation failed","violations":[
+          {"field":"domains[blog]",
+           "message":"This domain is already staged."}]}
+        """);
+
+    ProcessResult result = domains("add", "blog", "blog.example.com");
+
+    result.assertExitCode(1);
+    assertThat(result.stderr()).contains(
+        "Could not add the domain. Fix the following errors:",
+        "Domain 'blog.example.com': This domain is already staged.");
+    assertThat(platform.getRequests()).containsExactly(ADD);
   }
 
   @Test

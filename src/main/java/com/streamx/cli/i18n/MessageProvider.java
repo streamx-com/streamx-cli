@@ -949,7 +949,7 @@ public interface MessageProvider {
   @Message(id = 468, value = "Could not identify the project's organization.")
   String domainReasonOrganizationNotResolved();
 
-  @Message(id = 469, value = "Could add a domain. Fix the following errors:%n%s")
+  @Message(id = 469, value = "Could not add the domain. Fix the following errors:%n%s")
   String couldNotAddDomain(String details);
 
   @Message(id = 524, value = "Domains: %s")
