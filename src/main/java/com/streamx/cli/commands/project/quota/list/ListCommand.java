@@ -50,8 +50,8 @@ public class ListCommand extends AbstractCommand<List<ProjectQuotaItem>> {
                   cluster.getUsed(),
                   cluster.getMax(),
                   used == null ? "-" :
-                      used.equals(max) ? "Quota reached" :
-                          used > max ? "Quota exceeded" : "Within quota");
+                      used.equals(max) ? msg.projectQuotaReached() :
+                          used > max ? msg.projectQuotaExceeded() : msg.projectQuotaWithinLimit());
             })
             .toList());
   }

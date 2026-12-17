@@ -892,4 +892,13 @@ public interface MessageProvider {
 
   @Message(id = 446, value = "--usage-threshold must be from 0 to 1 inclusively")
   String projectQuotaThresholdMustBeFrom0To1();
+
+  @Message(id = 447, value = "Quota reached")
+  String projectQuotaReached();
+
+  @Message(id = 448, value = "Quota exceeded")
+  String projectQuotaExceeded();
+
+  @Message(id = 449, value = "Within quota")
+  String projectQuotaWithinLimit();
 }
