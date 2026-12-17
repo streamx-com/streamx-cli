@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import com.streamx.cli.framework.testing.TestObject;
 import com.streamx.cli.framework.testing.UnserializableObject;
 import java.util.List;
+import java.util.Locale;
 import java.util.function.Function;
 import org.junit.jupiter.api.Test;
 
@@ -62,7 +63,7 @@ class CommandResultTest {
         """;
 
     Function<CommandResult<TestObject>, String> textFormatter =
-        cr -> """
+        cr -> String.format(Locale.ROOT, """
         Void Value: %s
         Boolean Value: %b
         Long Value: %d
@@ -71,7 +72,7 @@ class CommandResultTest {
         Nested Object Long Value: %d
         Nested Object String Value: %s
         Total Nested Objects: %d
-        """.formatted(
+        """,
             cr.getData().voidValue,
             cr.getData().booleanValue,
             cr.getData().longValue,

@@ -7,6 +7,7 @@ import com.streamx.cli.commands.completion.CompleteNonDefaultTemplateIdsCommand;
 import com.streamx.cli.commands.completion.CompleteOrgIdsCommand;
 import com.streamx.cli.commands.completion.CompleteOrgMemberIdsCommand;
 import com.streamx.cli.commands.completion.CompleteProjectIdsCommand;
+import com.streamx.cli.commands.completion.CompleteProjectQuotaItemNamesCommand;
 import com.streamx.cli.commands.completion.CompleteRegisteredTemplateIdsCommand;
 import com.streamx.cli.commands.completion.CompleteSettingsKeysCommand;
 import com.streamx.cli.commands.completion.CompleteSettingsSetKeysCommand;
@@ -44,6 +45,7 @@ import picocli.CommandLine;
         CompleteOrgMemberIdsCommand.class,
         CompleteInvitedEmailsCommand.class,
         CompleteClusterIdsCommand.class,
+        CompleteProjectQuotaItemNamesCommand.class,
         GenerateDocsCommand.class
     }
 )

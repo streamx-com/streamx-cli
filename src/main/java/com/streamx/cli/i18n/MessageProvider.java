@@ -874,4 +874,31 @@ public interface MessageProvider {
 
   @Message(id = 440, value = "Configuration change operation cancelled")
   String projectConfigChangesCancelled();
+
+  @Message(id = 441, value = "No quotas found")
+  String projectQuotaItemsListEmpty();
+
+  @Message(id = 442, value = "No quotas are at or above the specified usage threshold.")
+  String projectQuotaNoItemsWithinThreshold();
+
+  @Message(id = 443, value = "Cloud not find quota with a given name")
+  String projectQuotaItemNotFound();
+
+  @Message(id = 444, value = "New quota limit must be higher than the current limit")
+  String projectQuotaNewLimitMustBeHigher();
+
+  @Message(id = 445, value = "Request for quota increase submitted")
+  String projectQuotaIncreaseRequestSubmitted();
+
+  @Message(id = 446, value = "--usage-threshold must be from 0 to 1 inclusively")
+  String projectQuotaThresholdMustBeFrom0To1();
+
+  @Message(id = 447, value = "Quota reached")
+  String projectQuotaReached();
+
+  @Message(id = 448, value = "Quota exceeded")
+  String projectQuotaExceeded();
+
+  @Message(id = 449, value = "Within quota")
+  String projectQuotaWithinLimit();
 }
