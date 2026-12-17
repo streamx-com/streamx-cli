@@ -22,7 +22,7 @@ import picocli.CommandLine;
 
 @CommandLine.Command(
     name = "commits",
-    header = "Show latest commits from the connected repository"
+    header = "List the latest commits from the connected repository"
 )
 public class CommitsCommand extends AbstractCommand<List<GitCommit>> {
   @CommandLine.Mixin
@@ -43,7 +43,7 @@ public class CommitsCommand extends AbstractCommand<List<GitCommit>> {
   @CommandLine.Option(
       names = "--since",
       paramLabel = "<duration>",
-      description = "Show commits newer than a relative duration like 30m, 2h, 1d or 7d",
+      description = "Show commits from the last specified duration (e.g. 30m, 2h, 7d)",
       converter = DurationConverter.class
   )
   public Duration since;
