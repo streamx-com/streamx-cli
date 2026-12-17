@@ -4,10 +4,16 @@ import com.streamx.cli.platform.generated.api.ProjectRepositoryResourceApi;
 import com.streamx.cli.platform.generated.api.ProjectRepositorySshKeyResourceApi;
 import com.streamx.cli.platform.generated.api.ProjectsResourceApi;
 import com.streamx.cli.platform.generated.model.CreateProjectRepositoryRequest;
+import com.streamx.cli.platform.generated.model.GitCommit;
 import com.streamx.cli.platform.generated.model.PrivateKeyRequest;
 import com.streamx.cli.platform.generated.model.PrivatePublicKeyPair;
 import com.streamx.cli.platform.generated.model.ProjectRepository;
 import com.streamx.cli.platform.generated.model.PublicKey;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.OffsetDateTime;
+import java.util.List;
+import java.util.stream.Stream;
 
 public class ProjectRepositoryApi {
 
@@ -70,5 +76,24 @@ public class ProjectRepositoryApi {
     ProjectsResourceApi projectsApi = clients.api(ProjectsResourceApi.class);
     return clients.call(
         () -> projectsApi.generateSshKeyPair(orgId, null, null), PrivatePublicKeyPair.class);
+  }
+
+  public List<GitCommit> commits(String orgId, String projectId,
+      Integer limit, Duration since) {
+    Stream<GitCommit> commits = clients.callList(
+        () -> api.getProjectRepositoryCommitHistory(
+            orgId, projectId, null, null), GitCommit.class).stream();
+
+    if (since != null) {
+      Instant cutoffTime = Instant.now().minus(since);
+      commits = commits.filter(commit ->
+          !OffsetDateTime.parse(commit.getCommittedAt()).toInstant().isBefore(cutoffTime));
+    }
+
+    if (limit != null) {
+      commits = commits.limit(limit);
+    }
+
+    return commits.toList();
   }
 }
