@@ -5,15 +5,16 @@ import static com.streamx.cli.i18n.MessageProvider.msg;
 import com.streamx.cli.commands.project.ProjectScopedOptions;
 import com.streamx.cli.commands.project.domains.DomainsSupport;
 import com.streamx.cli.framework.AbstractSilentCommand;
+import com.streamx.cli.framework.CliException;
 import com.streamx.cli.framework.CommandResult;
 import com.streamx.cli.i18n.MessageProvider;
 import com.streamx.cli.platform.PlatformClients;
 import com.streamx.cli.platform.PlatformContext;
 import com.streamx.cli.platform.ProjectDomainsApi;
 import com.streamx.cli.platform.StagedDomainCompletionCandidates;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-import java.util.Optional;
 import picocli.CommandLine;
 
 @CommandLine.Command(
@@ -54,18 +55,23 @@ public class RemoveCommand extends AbstractSilentCommand {
     try (PlatformClients client = PlatformClients.fromConfig()) {
       ProjectDomainsApi api = new ProjectDomainsApi(client);
       Map<String, String> staged = api.staged(context.org(), context.project());
-      Optional<Map.Entry<String, String>> target = staged.entrySet().stream()
+      List<String> matches = staged.entrySet().stream()
           .filter(entry -> requested.equals(entry.getKey())
               || requested.equals(
                   DomainsSupport.normalizeDomain(Objects.toString(entry.getValue(), ""))))
-          .findFirst();
-      if (target.isEmpty()) {
+          .map(Map.Entry::getKey)
+          .sorted()
+          .toList();
+      if (matches.size() > 1) {
+        throw new CliException(msg.ambiguousDomainRemoval(requested, String.join(", ", matches)));
+      }
+      if (matches.isEmpty()) {
         System.err.println(msg.domainNotConfigured(requested, context.project()));
         return new CommandResult<>(null);
       }
-      String id = target.get().getKey();
+      String id = matches.getFirst();
       String domain =
-          DomainsSupport.normalizeDomain(Objects.toString(target.get().getValue(), id));
+          DomainsSupport.normalizeDomain(Objects.toString(staged.get(id), id));
       api.remove(context.org(), context.project(), id);
       System.err.println(msg.domainRemoved(domain, context.project()));
     }

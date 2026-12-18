@@ -303,12 +303,13 @@ class ProjectDomainsCommandIT extends CliBaseIT {
   }
 
   @Test
-  void shouldRefuseIdThatAnotherDomainUses() throws Exception {
-    ProcessResult result = domains("add", "shop", "blog.example.com");
-
-    result.assertExitCode(1);
-    assertThat(result.stderr()).contains("This domain ID is already in use.");
-    assertThat(platform.getRequests()).containsExactly(ADD);
+  void shouldApplyOnlyTheLastDomainAddedForAnId() throws Exception {
+    domains("add", "shop", "blog.example.com").assertSuccess();
+    domains("add", "shop", "store.example.com").assertSuccess();
+    exec("project", "config", "changes", "apply", "--org", ORG, "--project", PROJECT, "-y")
+        .assertSuccess();
+    assertThat(domains("list").stdout()).contains("store.example.com")
+        .doesNotContain("shop.example.com", "blog.example.com");
   }
 
   @Test
@@ -321,20 +322,21 @@ class ProjectDomainsCommandIT extends CliBaseIT {
   }
 
   @Test
-  void shouldExplainWhenADomainIsAlreadyStaged() throws Exception {
-    platform.failAddsWith(400, """
-        {"errorCode":400,"errorMessage":"Validation failed","violations":[
-          {"field":"domains[blog]",
-           "message":"This domain is already staged."}]}
-        """);
+  void shouldAllowFixingDuplicateNamesByIdAfterApplyFails() throws Exception {
+    domains("add", "blog", "shop.example.com").assertSuccess();
+    String[] apply = {"project", "config", "changes", "apply",
+        "--org", ORG, "--project", PROJECT, "-y"};
+    ProcessResult rejected = exec(apply);
+    rejected.assertExitCode(1);
+    assertThat(rejected.stderr()).contains("/domains/blog", "Duplicate domain");
 
-    ProcessResult result = domains("add", "blog", "blog.example.com");
-
-    result.assertExitCode(1);
-    assertThat(result.stderr()).contains(
-        "Could not add the domain. Fix the following errors:",
-        "Domain 'blog.example.com': This domain is already staged.");
-    assertThat(platform.getRequests()).containsExactly(ADD);
+    ProcessResult ambiguous = domains("remove", "shop.example.com");
+    ambiguous.assertExitCode(1);
+    assertThat(ambiguous.stderr())
+        .contains(msg.ambiguousDomainRemoval("shop.example.com", "blog, shop"));
+    domains("remove", "shop").assertSuccess();
+    exec(apply).assertSuccess();
+    assertThat(domains("list").stdout()).contains("blog", "shop.example.com");
   }
 
   @Test

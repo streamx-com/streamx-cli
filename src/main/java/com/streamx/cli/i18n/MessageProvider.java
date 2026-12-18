@@ -863,6 +863,12 @@ public interface MessageProvider {
   @Message(id = 435, value = "Local configuration changes are present, but the diff is empty")
   String projectConfigEmptyDiff();
 
+  @Message(id = 533, value = "The staged configuration is valid.")
+  String projectConfigValid();
+
+  @Message(id = 534, value = "Fix the following errors before applying the changes.")
+  String projectConfigInvalid();
+
   @Message(id = 437, value = "Applied project configuration (generation %d)")
   String projectConfigApplied(long generation);
 
@@ -871,6 +877,25 @@ public interface MessageProvider {
 
   @Message(id = 439, value = "Discard the listed configuration changes? [y/N]")
   String projectConfigDiscardConfirm();
+
+  @Message(id = 535, value = "Specify a non-root JSON Pointer, for example /domains/shop.")
+  String projectConfigInvalidPath();
+
+  @Message(id = 536, value = "The server did not return the staged operations and revision.")
+  String projectConfigOperationsUnavailable();
+
+  @Message(id = 537, value = "No staged operations at or below '%s'.")
+  String projectConfigNoMatchingOperations(String path);
+
+  @Message(id = 538, value = "Use either --path or --index, not both.")
+  String projectConfigMixedSelectors();
+
+  @Message(id = 539, value = "No staged operation at index %d. "
+      + "Run 'streamx project config changes show --operations' to see the indexes.")
+  String projectConfigInvalidIndex(int index);
+
+  @Message(id = 540, value = "Use --operations without --filter to see all stored edits.")
+  String projectConfigOperationsWithFilter();
 
   @Message(id = 440, value = "Configuration change operation cancelled")
   String projectConfigChangesCancelled();
@@ -885,9 +910,12 @@ public interface MessageProvider {
   String STAGING_CHANGES_HELP = "See 'streamx project config changes --help' for next steps.";
   String STAGING_CHANGES_GUIDANCE = "%n" + STAGING_CHANGES_NOTE + "%n" + STAGING_CHANGES_HELP;
 
-  @Message(id = 443, value = "Addition of domain '%s' staged for project '%s'."
+  @Message(id = 443, value = "Staged domain '%s' for project '%s'."
       + STAGING_CHANGES_GUIDANCE)
   String domainAdded(String domain, String projectId);
+
+  @Message(id = 532, value = "Domain '%s' has multiple IDs: %s. Specify a domain ID to remove.")
+  String ambiguousDomainRemoval(String domain, String ids);
 
   @Message(id = 448, value = "Removal of domain '%s' staged for project '%s'."
       + STAGING_CHANGES_GUIDANCE)

@@ -3,6 +3,7 @@ package com.streamx.cli.commands.project;
 import static com.streamx.cli.i18n.MessageProvider.msg;
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.streamx.cli.platform.AccessTokens;
 import com.streamx.cli.platform.PlatformConfig;
 import com.streamx.cli.platform.PlatformContext;
@@ -389,6 +390,42 @@ class ProjectCommandIT extends CliBaseIT {
   }
 
   @Test
+  void shouldValidateChangesWithoutApplyingThem() throws Exception {
+    platform.failWith(200, """
+        {"valid":true,"errors":[]}
+        """);
+
+    ProcessResult result = config("changes", "validate");
+
+    result.assertSuccess();
+    assertThat(result.stdout()).contains(msg.projectConfigValid());
+    assertThat(platform.getRequests()).containsExactly("POST " + CONFIG_PATH + "/changes/validate");
+  }
+
+  @Test
+  void shouldReportAllValidationErrorsAndFailForTextAndStructuredOutput() throws Exception {
+    platform.failWith(200, """
+        {"valid":false,"errors":[
+          {"field":"/domains/web","message":"Duplicate domain"},
+          {"field":"/clusters/unknown","message":"Unknown cluster"}
+        ]}
+        """);
+
+    ProcessResult text = config("changes", "validate");
+    text.assertExitCode(1);
+    assertThat(text.stdout()).contains("/domains/web: Duplicate domain",
+        "/clusters/unknown: Unknown cluster");
+    ProcessResult json = config("changes", "validate", "-o", "json");
+    json.assertExitCode(1);
+    assertThat(json.stdout()).contains("\"valid\"", "false", "/domains/web", "Duplicate domain",
+        "/clusters/unknown", "Unknown cluster");
+    ProcessResult yaml = config("changes", "validate", "-o", "yaml");
+    yaml.assertExitCode(1);
+    assertThat(yaml.stdout()).contains("valid: false", "/domains/web", "Duplicate domain",
+        "/clusters/unknown", "Unknown cluster");
+  }
+
+  @Test
   void shouldDistinguishEmptyDiffFromAbsentLocalChanges() throws Exception {
     platform.failWith(200, """
         {"present":true,"staged":{},"differences":[]}
@@ -424,6 +461,84 @@ class ProjectCommandIT extends CliBaseIT {
     assertThat(platform.getRequests()).containsExactly(
         "GET " + CONFIG_PATH + "/changes",
         "POST " + CONFIG_PATH + "/changes/apply");
+  }
+
+  @Test
+  void shouldDiscardOnlyOperationsAtSelectedPath() throws Exception {
+    platform.failWith(200, """
+        {"present":true,"revision":"42","operations":[
+          {"operation":"add","path":"/domains/shop","after":"one.example.com"},
+          {"operation":"add","path":"/domains/shop","after":"two.example.com"},
+          {"operation":"add","path":"/domains/shop2","after":"keep.example.com"}]}
+        """);
+    ProcessResult result = config("changes", "discard", "--path", "/domains/shop", "--yes");
+    result.assertSuccess();
+    assertThat(result.stderr()).contains("one.example.com", "two.example.com")
+        .doesNotContain("keep.example.com");
+    assertThat(platform.getRequests()).containsExactly(
+        "GET " + CONFIG_PATH + "/changes", "POST " + CONFIG_PATH + "/changes/discard");
+    assertThat(platform.getRequestBodies().get(1)).contains("/domains/shop", "42");
+  }
+
+  @Test
+  void shouldShowAndDiscardOriginalIndexesInOneRequest() throws Exception {
+    platform.failWith(200, """
+        {"present":true,"revision":"42","differences":[],"operations":[
+          {"operation":"add","path":"/domains/a","after":"one.example.com"},
+          {"operation":"add","path":"/domains/b","after":"keep.example.com"},
+          {"operation":"remove","path":"/domains/a"}]}
+        """);
+    ProcessResult show = config("changes", "show", "--operations");
+    show.assertSuccess();
+    assertThat(show.stdout()).contains("INDEX", "one.example.com", "keep.example.com")
+        .containsPattern("2\\s+remove");
+    ProcessResult result = config("changes", "discard", "--index", "2,0", "-y");
+    result.assertSuccess();
+    assertThat(result.stderr()).contains("one.example.com", "remove")
+        .doesNotContain("keep.example.com");
+    assertThat(platform.getRequests()).containsExactly("GET " + CONFIG_PATH + "/changes",
+        "GET " + CONFIG_PATH + "/changes", "POST " + CONFIG_PATH + "/changes/discard");
+    ObjectMapper mapper = new ObjectMapper();
+    assertThat(mapper.readTree(platform.getRequestBodies().get(2)))
+        .isEqualTo(mapper.readTree("{\"revision\":\"42\",\"indexes\":[2,0]}"));
+  }
+
+  @Test
+  void shouldDiscardMultiplePathsInOneRequest() throws Exception {
+    platform.failWith(200, """
+        {"present":true,"revision":"42","operations":[
+          {"operation":"remove","path":"/domains/a"},
+          {"operation":"remove","path":"/domains/b"}]}
+        """);
+    config("changes", "discard", "--path", "/domains/a,/domains/b", "-y")
+        .assertSuccess();
+    ObjectMapper mapper = new ObjectMapper();
+    assertThat(mapper.readTree(platform.getRequestBodies().get(1)))
+        .isEqualTo(mapper.readTree("""
+            {"revision":"42","paths":["/domains/a","/domains/b"]}
+            """));
+  }
+
+  @Test
+  void shouldRejectMixedOrPartiallyInvalidSelections() throws Exception {
+    platform.failWith(200, """
+        {"present":true,"revision":"42","operations":[{"operation":"remove","path":"/domains/a"}]}
+        """);
+    config("changes", "discard", "--path", "/domains", "--index", "0", "-y").assertExitCode(1);
+    config("changes", "discard", "--index", "0", "--index", "1", "-y").assertExitCode(1);
+    config("changes", "discard", "--path", "/domains", "--path", "/bad", "-y").assertExitCode(1);
+    assertThat(platform.getRequests()).containsOnly("GET " + CONFIG_PATH + "/changes");
+  }
+
+  @Test
+  void shouldNeverDiscardEverythingForInvalidOrMissingPath() throws Exception {
+    platform.failWith(200, """
+        {"present":true,"revision":"42","operations":[{"operation":"remove","path":"/domains/a"}]}
+        """);
+    for (String path : List.of("", "domains", "/domains/~2", "/domains/b")) {
+      config("changes", "discard", "--path", path, "--yes").assertExitCode(1);
+    }
+    assertThat(platform.getRequests()).containsOnly("GET " + CONFIG_PATH + "/changes");
   }
 
   @Test
@@ -496,7 +611,7 @@ class ProjectCommandIT extends CliBaseIT {
     changesHelp.assertSuccess();
     assertThat(configHelp.stdout()).contains("Commands:", "show", "changes")
         .doesNotContain("--org", "--project", "--live", "--desired", "--output");
-    assertThat(changesHelp.stdout()).contains("Commands:", "show", "apply", "discard")
+    assertThat(changesHelp.stdout()).contains("Commands:", "show", "validate", "apply", "discard")
         .doesNotContain("--org", "--project", "--filter", "--output");
     assertThat(platform.getRequests()).isEmpty();
   }

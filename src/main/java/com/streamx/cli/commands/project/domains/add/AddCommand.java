@@ -19,7 +19,8 @@ import picocli.CommandLine;
     name = "add",
     header = "Add a custom domain to a project",
     description = {
-        "Specify a domain ID and name to get the DNS records for verification.",
+        "Reusing an ID replaces its domain name in the staged configuration.",
+        "Each domain name must have only one ID when you apply changes.",
         "",
         MessageProvider.STAGING_CHANGES_NOTE,
         MessageProvider.STAGING_CHANGES_HELP
@@ -37,7 +38,7 @@ public class AddCommand extends AbstractCommand<ProjectDomainDnsRecords> {
       index = "0",
       arity = "1",
       paramLabel = "<id>",
-      description = "Unique ID within the project, such as shop"
+      description = "Domain ID to add or replace, such as shop"
   )
   public String id;
 

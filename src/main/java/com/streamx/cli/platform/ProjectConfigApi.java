@@ -5,6 +5,9 @@ import com.streamx.cli.platform.generated.api.ProjectConfigResourceApi;
 import com.streamx.cli.platform.generated.model.CloudConfigDiffPathRequest;
 import com.streamx.cli.platform.generated.model.CloudConfigDiffResponse;
 import com.streamx.cli.platform.generated.model.CloudConfigSpec;
+import com.streamx.cli.platform.generated.model.DiscardOperationsRequest;
+import com.streamx.cli.platform.generated.model.ValidationResult;
+import java.util.List;
 
 public class ProjectConfigApi {
 
@@ -38,6 +41,28 @@ public class ProjectConfigApi {
     return clients.call(
         () -> changes.filterProjectConfigChanges(orgId, projectId, request, null, null),
         CloudConfigDiffResponse.class);
+  }
+
+  public ValidationResult validate(String orgId, String projectId) {
+    return clients.call(
+        () -> changes.validateProjectConfigChanges(orgId, projectId, null, null),
+        ValidationResult.class);
+  }
+
+  public void discardPaths(String orgId, String projectId, String revision, List<String> paths) {
+    discardSelected(orgId, projectId,
+        new DiscardOperationsRequest().revision(revision).paths(paths));
+  }
+
+  public void discardIndexes(String orgId, String projectId, String revision,
+      List<Integer> indexes) {
+    discardSelected(orgId, projectId,
+        new DiscardOperationsRequest().revision(revision).indexes(indexes));
+  }
+
+  private void discardSelected(String orgId, String projectId, DiscardOperationsRequest request) {
+    clients.call(
+        () -> changes.discardProjectConfigOperations(orgId, projectId, request, null, null));
   }
 
   public void discard(String orgId, String projectId) {

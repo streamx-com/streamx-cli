@@ -155,6 +155,12 @@ public class StubDomainsServer implements AutoCloseable {
       Map<String, String> published = new LinkedHashMap<>();
       for (Map.Entry<String, String> entry : staged.entrySet()) {
         String host = entry.getValue();
+        if (published.containsKey(host)) {
+          respond(exchange, 400, MAPPER.writeValueAsString(Map.of(
+              "errorMessage", "Validation failed", "violations", List.of(Map.of(
+                  "field", "/domains/" + entry.getKey(), "message", "Duplicate domain")))));
+          return;
+        }
         published.put(host, withId(applied.getOrDefault(host, domain(host, "PENDING", null, null)),
             entry.getKey()));
       }
@@ -183,10 +189,6 @@ public class StubDomainsServer implements AutoCloseable {
       }
       String id = field(body, "id");
       String host = field(body, "domain");
-      if (staged.containsKey(id) && !host.equals(staged.get(id))) {
-        respond(exchange, 400, "{\"errorMessage\":\"This domain ID is already in use.\"}");
-        return;
-      }
       staged.put(id, host);
       respond(exchange, 200, withId(domain(host, "PENDING", null, null), id));
     } else if ("DELETE".equals(method)) {
