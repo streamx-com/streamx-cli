@@ -6,7 +6,6 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.streamx.cli.commands.project.config.ConfigRequestCommand;
 import com.streamx.cli.config.Contexts;
 import com.streamx.cli.framework.AbstractCommandGroup;
-import com.streamx.cli.framework.CliException;
 import com.streamx.cli.framework.CommandResult;
 import com.streamx.cli.framework.InteractiveConfirmation;
 import com.streamx.cli.framework.TextTable;
@@ -20,8 +19,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.StringJoiner;
-import java.util.TreeSet;
-import java.util.stream.IntStream;
 import picocli.CommandLine;
 
 @CommandLine.Command(
@@ -46,28 +43,15 @@ public class ChangesCommand extends AbstractCommandGroup {
             + "for example: --filter /clusters/eu-west-par-processing/enabled")
     String filter;
 
-    @CommandLine.Option(names = "--operations",
-        description = "Show stored edits with zero-based indexes for discard --index")
-    boolean operations;
-
     @Override
     protected CloudConfigDiffResponse request(
         ProjectConfigApi api, PlatformContext.OrgProject context) {
-      if (operations && filter != null) {
-        throw new CliException(msg.projectConfigOperationsWithFilter());
-      }
       return api.changes(context.org(), context.project(), filter);
     }
 
     @Override
     public String getTextOutput(CommandResult<CloudConfigDiffResponse> result) {
-      CloudConfigDiffResponse changes = result.getData();
-      if (operations && Boolean.TRUE.equals(changes.getPresent())) {
-        requireOperations(changes);
-        return formatOperations(changes.getOperations(),
-            IntStream.range(0, changes.getOperations().size()).boxed().toList());
-      }
-      return formatChanges(changes);
+      return formatChanges(result.getData());
     }
   }
 
@@ -76,41 +60,19 @@ public class ChangesCommand extends AbstractCommandGroup {
       return msg.projectConfigNoLocalChanges();
     }
     List<CloudConfigDiffResponseDifferencesInner> differences = diff.getDifferences();
-    return formatOperations(differences, null);
-  }
-
-  private static void requireOperations(CloudConfigDiffResponse changes) {
-    if (changes.getRevision() == null || changes.getOperations() == null) {
-      throw new CliException(msg.projectConfigOperationsUnavailable());
-    }
-  }
-
-  private static String formatOperations(
-      List<CloudConfigDiffResponseDifferencesInner> differences, List<Integer> indexes) {
     if (differences == null || differences.isEmpty()) {
       return msg.projectConfigEmptyDiff();
     }
     List<List<String>> rows = new ArrayList<>();
-    List<String> headers = new ArrayList<>(List.of("OPERATION", "PATH", "FROM", "BEFORE", "AFTER"));
-    if (indexes != null) {
-      headers.addFirst("INDEX");
-    }
-    for (int i = 0; i < (indexes == null ? differences.size() : indexes.size()); i++) {
-      int index = indexes == null ? i : indexes.get(i);
-      CloudConfigDiffResponseDifferencesInner change = differences.get(index);
-      List<String> row = new ArrayList<>();
-      if (indexes != null) {
-        row.add(Integer.toString(index));
-      }
-      row.addAll(List.of(
+    for (CloudConfigDiffResponseDifferencesInner change : differences) {
+      rows.add(List.of(
           Objects.toString(change.getOperation(), ""),
           Objects.toString(change.getPath(), ""),
           Objects.toString(change.getFrom(), ""),
           MAPPER.valueToTree(change.getBefore()).toString(),
           MAPPER.valueToTree(change.getAfter()).toString()));
-      rows.add(row);
     }
-    return TextTable.render(headers, rows);
+    return TextTable.render(List.of("OPERATION", "PATH", "FROM", "BEFORE", "AFTER"), rows);
   }
 
   @CommandLine.Command(
@@ -166,22 +128,18 @@ public class ChangesCommand extends AbstractCommandGroup {
           msg.currentOrgHeader(context.org()),
           msg.currentProjectHeader(context.project()),
           "",
-          preview(changes)));
+          formatChanges(changes)));
       System.err.flush();
       if (!yes) {
         InteractiveConfirmation.requireYes(
             confirmationPrompt(), msg.projectConfigChangesCancelled());
       }
-      return mutate(api, context, changes.getRevision());
-    }
-
-    String preview(CloudConfigDiffResponse changes) {
-      return formatChanges(changes);
+      return mutate(api, context);
     }
 
     abstract String confirmationPrompt();
 
-    abstract T mutate(ProjectConfigApi api, PlatformContext.OrgProject context, String revision);
+    abstract T mutate(ProjectConfigApi api, PlatformContext.OrgProject context);
   }
 
   @CommandLine.Command(name = "apply", header = "Apply local configuration changes")
@@ -193,8 +151,7 @@ public class ChangesCommand extends AbstractCommandGroup {
     }
 
     @Override
-    CloudConfigSpec mutate(ProjectConfigApi api, PlatformContext.OrgProject context,
-        String revision) {
+    CloudConfigSpec mutate(ProjectConfigApi api, PlatformContext.OrgProject context) {
       return api.apply(context.org(), context.project());
     }
 
@@ -209,74 +166,14 @@ public class ChangesCommand extends AbstractCommandGroup {
   @CommandLine.Command(name = "discard", header = "Discard local configuration changes")
   public static class Discard extends ChangeCommand<Void> {
 
-    @CommandLine.Option(names = "--path", paramLabel = "<pointer>", split = ",",
-        description = "Discard edits at or below the specified JSON Pointers. "
-            + "Separate multiple paths with commas.")
-    List<String> paths;
-
-    @CommandLine.Option(names = "--index", paramLabel = "<index>", split = ",",
-        description = "Discard edits by zero-based index from changes show --operations. "
-            + "Separate multiple indexes with commas. Cannot be combined with --path.")
-    List<Integer> indexes;
-
-    @Override
-    String preview(CloudConfigDiffResponse changes) {
-      if (paths == null && indexes == null) {
-        return super.preview(changes);
-      }
-      if (paths != null && indexes != null) {
-        throw new CliException(msg.projectConfigMixedSelectors());
-      }
-      requireOperations(changes);
-      List<CloudConfigDiffResponseDifferencesInner> operations = changes.getOperations();
-      TreeSet<Integer> selected = new TreeSet<>();
-      if (indexes != null) {
-        for (int index : indexes) {
-          if (index < 0 || index >= operations.size()) {
-            throw new CliException(msg.projectConfigInvalidIndex(index));
-          }
-          selected.add(index);
-        }
-      } else {
-        for (String path : paths) {
-          selected.addAll(matchingIndexes(operations, path));
-        }
-      }
-      return formatOperations(operations, List.copyOf(selected));
-    }
-
-    private static List<Integer> matchingIndexes(
-        List<CloudConfigDiffResponseDifferencesInner> operations, String path) {
-      if (!path.matches("/(?:[^~]|~[01])*")) {
-        throw new CliException(msg.projectConfigInvalidPath());
-      }
-      List<Integer> matches = new ArrayList<>();
-      for (int i = 0; i < operations.size(); i++) {
-        String target = operations.get(i).getPath();
-        if (path.equals(target) || target.startsWith(path + "/")) {
-          matches.add(i);
-        }
-      }
-      if (matches.isEmpty()) {
-        throw new CliException(msg.projectConfigNoMatchingOperations(path));
-      }
-      return matches;
-    }
-
     @Override
     String confirmationPrompt() {
       return msg.projectConfigDiscardConfirm();
     }
 
     @Override
-    Void mutate(ProjectConfigApi api, PlatformContext.OrgProject context, String revision) {
-      if (paths != null) {
-        api.discardPaths(context.org(), context.project(), revision, paths);
-      } else if (indexes != null) {
-        api.discardIndexes(context.org(), context.project(), revision, indexes);
-      } else {
-        api.discard(context.org(), context.project());
-      }
+    Void mutate(ProjectConfigApi api, PlatformContext.OrgProject context) {
+      api.discard(context.org(), context.project());
       return null;
     }
 

@@ -878,25 +878,6 @@ public interface MessageProvider {
   @Message(id = 439, value = "Discard the listed configuration changes? [y/N]")
   String projectConfigDiscardConfirm();
 
-  @Message(id = 535, value = "Specify a non-root JSON Pointer, for example /domains/shop.")
-  String projectConfigInvalidPath();
-
-  @Message(id = 536, value = "The server did not return the staged operations and revision.")
-  String projectConfigOperationsUnavailable();
-
-  @Message(id = 537, value = "No staged operations at or below '%s'.")
-  String projectConfigNoMatchingOperations(String path);
-
-  @Message(id = 538, value = "Use either --path or --index, not both.")
-  String projectConfigMixedSelectors();
-
-  @Message(id = 539, value = "No staged operation at index %d. "
-      + "Run 'streamx project config changes show --operations' to see the indexes.")
-  String projectConfigInvalidIndex(int index);
-
-  @Message(id = 540, value = "Use --operations without --filter to see all stored edits.")
-  String projectConfigOperationsWithFilter();
-
   @Message(id = 440, value = "Configuration change operation cancelled")
   String projectConfigChangesCancelled();
 
