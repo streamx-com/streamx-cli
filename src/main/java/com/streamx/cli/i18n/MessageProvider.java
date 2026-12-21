@@ -866,7 +866,7 @@ public interface MessageProvider {
   @Message(id = 533, value = "The staged configuration is valid.")
   String projectConfigValid();
 
-  @Message(id = 534, value = "Fix the following errors before applying the changes.")
+  @Message(id = 534, value = "Fix the following errors before applying the changes:")
   String projectConfigInvalid();
 
   @Message(id = 437, value = "Applied project configuration (generation %d)")
