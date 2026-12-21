@@ -101,14 +101,7 @@ public class StubProjectServer implements AutoCloseable {
     } else if ("DELETE".equals(method) && path.endsWith("/config/changes")) {
       respond(exchange, 204, "");
     } else if ("PATCH".equals(method) && path.contains("/clusters/")) {
-      String clusterId = path.substring(path.lastIndexOf('/') + 1);
-      if (List.of("processing-eu-central", "edge-us-east").contains(clusterId)) {
-        respond(exchange, 204, "");
-      } else {
-        String message = "Unknown cluster '%s'. Available clusters: edge-us-east, "
-            + "processing-eu-central";
-        respond(exchange, 400, "{\"errorMessage\":\"" + message.formatted(clusterId) + "\"}");
-      }
+      respond(exchange, 204, "");
     } else if ("GET".equals(method) && path.endsWith("/clusters/enabled")) {
       handleEnabledClusters(exchange);
     } else if (path.endsWith("/clusters")) {

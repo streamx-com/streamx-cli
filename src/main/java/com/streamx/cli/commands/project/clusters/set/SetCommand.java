@@ -5,7 +5,6 @@ import static com.streamx.cli.i18n.MessageProvider.msg;
 import com.streamx.cli.framework.AbstractSilentCommand;
 import com.streamx.cli.framework.CliException;
 import com.streamx.cli.framework.CommandResult;
-import com.streamx.cli.platform.Cluster;
 import com.streamx.cli.platform.ClusterIdCompletionCandidates;
 import com.streamx.cli.platform.OrgIdCompletionCandidates;
 import com.streamx.cli.platform.OrganizationClustersApi;
@@ -13,8 +12,6 @@ import com.streamx.cli.platform.PlatformClients;
 import com.streamx.cli.platform.PlatformContext;
 import com.streamx.cli.platform.ProjectIdCompletionCandidates;
 import java.util.List;
-import java.util.Set;
-import java.util.stream.Collectors;
 import picocli.CommandLine;
 
 @CommandLine.Command(
@@ -37,7 +34,7 @@ public class SetCommand extends AbstractSilentCommand {
         arity = "1",
         split = ",",
         paramLabel = "<clusterId>",
-        description = "Comma-separated cluster IDs, as shown by 'streamx org clusters list'",
+        description = "Comma-separated cluster IDs, see 'streamx project clusters list --all'",
         completionCandidates = ClusterIdCompletionCandidates.class
     )
     List<String> clusterIds;
@@ -66,23 +63,13 @@ public class SetCommand extends AbstractSilentCommand {
   public CommandResult<Void> runCommand() {
     PlatformContext.OrgProject context = PlatformContext.orgAndProject(orgId, projectId);
     List<String> clusterIds = selection.clear ? List.of() : selection.clusterIds;
+    if (!selection.clear
+        && (clusterIds.isEmpty() || clusterIds.stream().anyMatch(String::isBlank))) {
+      throw new CliException(msg.projectClusterIdRequired());
+    }
     try (PlatformClients client = PlatformClients.fromConfig()) {
-      OrganizationClustersApi clusters = new OrganizationClustersApi(client);
-
-      if (!selection.clear) {
-        Set<String> available = clusters
-            .listAvailableProjectClusters(context.org(), context.project()).stream()
-            .map(Cluster::id)
-            .collect(Collectors.toSet());
-        for (String clusterId : clusterIds) {
-          if (!available.contains(clusterId)) {
-            throw new CliException(msg.projectClusterUnknown(
-                clusterId, available.stream().sorted().collect(Collectors.joining(", "))));
-          }
-        }
-      }
-
-      clusters.setForProject(context.org(), context.project(), clusterIds);
+      new OrganizationClustersApi(client)
+          .setForProject(context.org(), context.project(), clusterIds);
     }
     System.err.println(selection.clear ? msg.projectClustersCleared(context.project())
         : msg.projectClustersSet(context.project(), String.join(", ", clusterIds)));

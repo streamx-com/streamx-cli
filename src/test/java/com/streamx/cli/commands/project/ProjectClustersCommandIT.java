@@ -85,15 +85,13 @@ class ProjectClustersCommandIT extends CliBaseIT {
   }
 
   @Test
-  void shouldSetProjectClustersAfterValidatingAgainstAvailable() throws Exception {
+  void shouldStageClusterSelectionWithoutFetchingAvailableClusters() throws Exception {
     ProcessResult result = exec("project", "clusters", "set",
         "processing-eu-central,edge-us-east", "--org", ORG, "--project", PROJECT);
 
     result.assertSuccess();
-    assertThat(platform.getRequests()).containsExactly(
-        "GET " + CLUSTERS_PATH,
-        "PATCH " + CLUSTERS_PATH);
-    assertThat(platform.getRequestBodies().get(1))
+    assertThat(platform.getRequests()).containsExactly("PATCH " + CLUSTERS_PATH);
+    assertThat(platform.getRequestBodies().getFirst())
         .isEqualTo("[\"processing-eu-central\",\"edge-us-east\"]");
     assertThat(result.stderr().lines()).containsSequence(
         "Staged clusters for project '" + PROJECT + "': processing-eu-central, edge-us-east.",
@@ -101,14 +99,23 @@ class ProjectClustersCommandIT extends CliBaseIT {
   }
 
   @Test
-  void shouldRejectSettingUnknownCluster() throws Exception {
+  void shouldStageUnavailableClusterInSelection() throws Exception {
     ProcessResult result = exec("project", "clusters", "set",
-        "nope-cluster", "--org", ORG, "--project", PROJECT);
+        "edge-us-east,missing", "--org", ORG, "--project", PROJECT);
+
+    result.assertSuccess();
+    assertThat(platform.getRequests()).containsExactly("PATCH " + CLUSTERS_PATH);
+    assertThat(platform.getRequestBodies()).containsExactly("[\"edge-us-east\",\"missing\"]");
+  }
+
+  @Test
+  void shouldRejectEmptyClusterId() throws Exception {
+    ProcessResult result = exec("project", "clusters", "set",
+        "edge-us-east,,missing", "--org", ORG, "--project", PROJECT);
 
     result.assertExitCode(1);
-    assertThat(result.stderr()).contains(
-        msg.projectClusterUnknown("nope-cluster", "edge-us-east, processing-eu-central"));
-    assertThat(platform.getRequests()).containsExactly("GET " + CLUSTERS_PATH);
+    assertThat(result.stderr()).contains(msg.projectClusterIdRequired());
+    assertThat(platform.getRequests()).isEmpty();
   }
 
   @Test
@@ -173,14 +180,15 @@ class ProjectClustersCommandIT extends CliBaseIT {
   }
 
   @Test
-  void shouldReportUnknownClusterRejectedByPlatform() throws Exception {
-    ProcessResult result = exec("project", "clusters", "enable",
-        "nope-cluster", "--org", ORG, "--project", PROJECT);
+  void shouldStageEnablingAndDisablingAnUnavailableCluster() throws Exception {
+    exec("project", "clusters", "enable", "missing", "--org", ORG, "--project", PROJECT)
+        .assertSuccess();
+    exec("project", "clusters", "disable", "missing", "--org", ORG, "--project", PROJECT)
+        .assertSuccess();
 
-    result.assertExitCode(1);
-    assertThat(result.stderr()).contains(
-        msg.projectClusterUnknown("nope-cluster", "edge-us-east, processing-eu-central"));
-    assertThat(platform.getRequests()).containsExactly("PATCH " + CLUSTERS_PATH + "/nope-cluster");
+    assertThat(platform.getRequests()).containsExactly(
+        "PATCH " + CLUSTERS_PATH + "/missing", "PATCH " + CLUSTERS_PATH + "/missing");
+    assertThat(platform.getRequestBodies()).containsExactly("true", "false");
   }
 
   @Test
