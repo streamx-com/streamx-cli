@@ -69,8 +69,8 @@ class CompletionCommandIT extends CliBaseIT {
             "$(streamx __complete-org-member-ids \"${words[${words[(i)--org]}+1]}\" 2>/dev/null)")
         .contains(
             "$(streamx __complete-invited-emails \"${words[${words[(i)--org]}+1]}\" 2>/dev/null)")
-        .contains(
-            "$(streamx __complete-cluster-ids \"${words[${words[(i)--org]}+1]}\" 2>/dev/null)");
+        .contains("_streamx_complete_list __complete-cluster-ids org")
+        .contains("_streamx_complete_list __complete-cluster-ids project");
   }
 
   @Test

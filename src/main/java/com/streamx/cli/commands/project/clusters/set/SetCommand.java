@@ -35,7 +35,7 @@ public class SetCommand extends AbstractSilentCommand {
         split = ",",
         paramLabel = "<clusterId>",
         description = "Comma-separated cluster IDs, see 'streamx project clusters list --all'",
-        completionCandidates = ClusterIdCompletionCandidates.class
+        completionCandidates = ClusterIdCompletionCandidates.Project.class
     )
     List<String> clusterIds;
 

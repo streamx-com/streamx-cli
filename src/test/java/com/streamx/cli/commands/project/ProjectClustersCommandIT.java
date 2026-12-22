@@ -180,6 +180,23 @@ class ProjectClustersCommandIT extends CliBaseIT {
   }
 
   @Test
+  void shouldReportInvalidClusterInputWithoutClaimingItWasStaged() throws Exception {
+    platform.failWith(400, """
+        {"errorCode":400,"errorMessage":"Validation failed","violations":[
+          {"field":"clusterId","message":"Invalid cluster ID"}
+        ]}
+        """);
+
+    ProcessResult result = exec("project", "clusters", "enable",
+        "invalid-", "--org", ORG, "--project", PROJECT);
+
+    result.assertExitCode(1);
+    assertThat(result.stderr()).contains("Invalid cluster ID")
+        .doesNotContain(msg.projectClusterEnabled("invalid-", PROJECT));
+    assertThat(platform.getRequests()).containsExactly("PATCH " + CLUSTERS_PATH + "/invalid-");
+  }
+
+  @Test
   void shouldStageEnablingAndDisablingAnUnavailableCluster() throws Exception {
     exec("project", "clusters", "enable", "missing", "--org", ORG, "--project", PROJECT)
         .assertSuccess();
@@ -189,6 +206,58 @@ class ProjectClustersCommandIT extends CliBaseIT {
     assertThat(platform.getRequests()).containsExactly(
         "PATCH " + CLUSTERS_PATH + "/missing", "PATCH " + CLUSTERS_PATH + "/missing");
     assertThat(platform.getRequestBodies()).containsExactly("true", "false");
+  }
+
+  @Test
+  void shouldCompleteProjectClustersAndExcludeAlreadySelectedIds() throws Exception {
+    ProcessResult result = exec("__complete-cluster-ids", ORG, PROJECT,
+        "--exclude=edge-us-east,other");
+
+    result.assertSuccess();
+    assertThat(result.stdout().strip()).isEqualTo("processing-eu-central");
+    assertThat(platform.getRequests()).containsExactly("GET " + CLUSTERS_PATH);
+  }
+
+  @Test
+  void shouldUseCurrentProjectOnlyForProjectClusterCommands() throws Exception {
+    exec("context", "org", "use", ORG).assertSuccess();
+    exec("context", "project", "use", PROJECT).assertSuccess();
+
+    exec("__complete-cluster-ids", "", "").assertSuccess();
+    exec("__complete-cluster-ids", "").assertSuccess();
+
+    assertThat(platform.getRequests()).containsExactly(
+        "GET " + CLUSTERS_PATH, "GET /api/v1/organizations/" + ORG + "/clusters");
+  }
+
+  @Test
+  void shouldCompleteOnlyEnabledStagedClustersEvenWhenUnavailable() throws Exception {
+    platform.failWith(200, """
+        {"staged":{"clusters":{
+          "unavailable":{"enabled":true},
+          "edge-us-east":{"enabled":false},
+          "pending":{"enabled":true},
+          "unset":{}
+        }}}
+        """);
+
+    ProcessResult result = exec("__complete-cluster-ids", "--staged", ORG, PROJECT);
+
+    result.assertSuccess();
+    assertThat(result.stdout().lines()).containsExactly("pending", "unavailable");
+    assertThat(platform.getRequests()).containsExactly("POST /api/v1/organizations/" + ORG
+        + "/projects/" + PROJECT + "/config/changes/filter");
+    assertThat(platform.getRequestBodies()).containsExactly("{\"path\":\"/clusters\"}");
+  }
+
+  @Test
+  void shouldRemainSilentWhenThereIsNoStagedSelection() throws Exception {
+    platform.failWith(200, "{\"staged\":{}}");
+    ProcessResult result = exec("__complete-cluster-ids", "--staged", ORG, PROJECT);
+
+    result.assertSuccess();
+    assertThat(result.stdout()).isBlank();
+    assertThat(result.stderr()).isBlank();
   }
 
   @Test

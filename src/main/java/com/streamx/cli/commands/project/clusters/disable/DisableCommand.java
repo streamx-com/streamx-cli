@@ -16,7 +16,7 @@ public class DisableCommand extends ToggleClusterCommand {
       index = "0",
       paramLabel = "<clusterId>",
       description = "Cluster ID to disable",
-      completionCandidates = ClusterIdCompletionCandidates.class
+      completionCandidates = ClusterIdCompletionCandidates.Staged.class
   )
   String clusterId;
 
