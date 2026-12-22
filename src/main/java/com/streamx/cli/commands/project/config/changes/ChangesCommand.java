@@ -104,8 +104,11 @@ public class ChangesCommand extends AbstractCommandGroup {
       }
       StringJoiner lines = new StringJoiner(System.lineSeparator());
       lines.add(msg.projectConfigInvalid());
-      validation.getErrors().forEach(error ->
-          lines.add("  " + error.getField() + ": " + error.getMessage()));
+      validation.getErrors().forEach(error -> {
+        String field = error.getField();
+        String prefix = field == null || field.isBlank() ? "" : field + ": ";
+        lines.add("  - " + prefix + error.getMessage());
+      });
       return lines.toString();
     }
   }

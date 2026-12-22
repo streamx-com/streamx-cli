@@ -412,8 +412,9 @@ class ProjectCommandIT extends CliBaseIT {
 
     ProcessResult text = config("changes", "validate");
     text.assertExitCode(1);
-    assertThat(text.stdout()).contains("/domains/web: Duplicate domain",
-        "/clusters/unknown: Unknown cluster");
+    assertThat(text.stdout().lines()).containsExactly(msg.projectConfigInvalid(),
+        "  - /domains/web: Duplicate domain",
+        "  - /clusters/unknown: Unknown cluster");
     ProcessResult json = config("changes", "validate", "-o", "json");
     json.assertExitCode(1);
     assertThat(json.stdout()).contains("\"valid\"", "false", "/domains/web", "Duplicate domain",
@@ -422,6 +423,21 @@ class ProjectCommandIT extends CliBaseIT {
     yaml.assertExitCode(1);
     assertThat(yaml.stdout()).contains("valid: false", "/domains/web", "Duplicate domain",
         "/clusters/unknown", "Unknown cluster");
+  }
+
+  @Test
+  void shouldShowDocumentErrorsWithoutAFieldPrefix() throws Exception {
+    String message = "Invalid YAML in mesh/cloud-config.yaml at line 3, column 3 "
+        + "(found duplicate key site).";
+    platform.failWith(200, """
+        {"valid":false,"errors":[{"field":"","message":"%s"}]}
+        """.formatted(message));
+
+    ProcessResult result = config("changes", "validate");
+
+    result.assertExitCode(1);
+    assertThat(result.stdout().lines())
+        .containsExactly(msg.projectConfigInvalid(), "  - " + message);
   }
 
   @Test
