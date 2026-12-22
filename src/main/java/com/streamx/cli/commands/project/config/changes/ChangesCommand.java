@@ -6,6 +6,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.streamx.cli.commands.project.config.ConfigRequestCommand;
 import com.streamx.cli.config.Contexts;
 import com.streamx.cli.framework.AbstractCommandGroup;
+import com.streamx.cli.framework.CliException;
 import com.streamx.cli.framework.CommandResult;
 import com.streamx.cli.framework.InteractiveConfirmation;
 import com.streamx.cli.framework.TextTable;
@@ -99,15 +100,19 @@ public class ChangesCommand extends AbstractCommandGroup {
     @Override
     public String getTextOutput(CommandResult<ValidationResult> result) {
       ValidationResult validation = result.getData();
-      if (Boolean.TRUE.equals(validation.getValid())) {
-        return msg.projectConfigValid();
-      }
-      StringJoiner lines = new StringJoiner(System.lineSeparator());
-      lines.add(msg.projectConfigInvalid());
+      return Boolean.TRUE.equals(validation.getValid())
+          ? msg.projectConfigValid() : formatValidationErrors(validation);
+    }
+  }
+
+  private static String formatValidationErrors(ValidationResult validation) {
+    StringJoiner lines = new StringJoiner(System.lineSeparator());
+    lines.add(msg.projectConfigInvalid());
+    if (validation.getErrors() != null) {
       validation.getErrors().forEach(error ->
           lines.add("  " + error.getField() + ": " + error.getMessage()));
-      return lines.toString();
     }
+    return lines.toString();
   }
 
   abstract static class ChangeCommand<T> extends ConfigRequestCommand<T> {
@@ -131,13 +136,12 @@ public class ChangesCommand extends AbstractCommandGroup {
           formatChanges(changes)));
       System.err.flush();
       if (!yes) {
-        InteractiveConfirmation.requireYes(
-            confirmationPrompt(), msg.projectConfigChangesCancelled());
+        confirm(api, context);
       }
       return mutate(api, context);
     }
 
-    abstract String confirmationPrompt();
+    abstract void confirm(ProjectConfigApi api, PlatformContext.OrgProject context);
 
     abstract T mutate(ProjectConfigApi api, PlatformContext.OrgProject context);
   }
@@ -146,8 +150,13 @@ public class ChangesCommand extends AbstractCommandGroup {
   public static class Apply extends ChangeCommand<CloudConfigSpec> {
 
     @Override
-    String confirmationPrompt() {
-      return msg.projectConfigApplyConfirm();
+    void confirm(ProjectConfigApi api, PlatformContext.OrgProject context) {
+      ValidationResult validation = api.validate(context.org(), context.project());
+      if (!Boolean.TRUE.equals(validation.getValid())) {
+        throw new CliException(formatValidationErrors(validation));
+      }
+      InteractiveConfirmation.requireYes(
+          msg.projectConfigApplyConfirm(), msg.projectConfigChangesCancelled());
     }
 
     @Override
@@ -167,8 +176,9 @@ public class ChangesCommand extends AbstractCommandGroup {
   public static class Discard extends ChangeCommand<Void> {
 
     @Override
-    String confirmationPrompt() {
-      return msg.projectConfigDiscardConfirm();
+    void confirm(ProjectConfigApi api, PlatformContext.OrgProject context) {
+      InteractiveConfirmation.requireYes(
+          msg.projectConfigDiscardConfirm(), msg.projectConfigChangesCancelled());
     }
 
     @Override

@@ -15,8 +15,8 @@ public class DisableCommand extends ToggleClusterCommand {
   @CommandLine.Parameters(
       index = "0",
       paramLabel = "<clusterId>",
-      description = "Cluster ID, as shown by 'streamx project clusters list'",
-      completionCandidates = ClusterIdCompletionCandidates.class
+      description = "Cluster ID to disable",
+      completionCandidates = ClusterIdCompletionCandidates.Staged.class
   )
   String clusterId;
 

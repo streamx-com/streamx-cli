@@ -20,6 +20,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import picocli.CommandLine;
+import picocli.CommandLine.Model.ArgGroupSpec;
 import picocli.CommandLine.Model.CommandSpec;
 import picocli.CommandLine.Model.OptionSpec;
 import picocli.CommandLine.Model.PositionalParamSpec;
@@ -39,12 +40,15 @@ public final class ZshCompletionGenerator {
     // Zsh completion words still contain shell quoting; remove it before forwarding values.
     sb.append(CompletionScope.functions("${(@Q)words}", programName));
     sb.append("""
-        _streamx_complete_domain_list() {
+        _streamx_complete_list() {
           local -a args candidates
-          args=(__complete-domains "$(_streamx_completion_value --org)"
-                "$(_streamx_completion_value --project)")
+          local selected="${PREFIX%,*}"
+          args=("$1" "$(_streamx_completion_value --org)")
+          if [[ "$2" == project ]]; then
+            args+=("$(_streamx_completion_value --project)")
+          fi
           if compset -P '*,'; then
-            args+=(--exclude="${IPREFIX%,}")
+            args+=(--exclude="$selected")
           fi
           candidates=("${(@f)$(_streamx_complete_scoped "${args[@]}" 2>/dev/null)}")
           compadd -S '' -a candidates
@@ -62,7 +66,9 @@ public final class ZshCompletionGenerator {
     CommandSpec spec = commandLine.getCommandSpec();
     Map<String, CommandLine> subcommands = visibleSubcommands(commandLine);
     List<OptionSpec> options = collectVisibleOptions(spec);
-    List<PositionalParamSpec> positionals = spec.positionalParameters();
+    List<PositionalParamSpec> positionals = spec.positionalParameters().stream()
+        .filter(p -> !p.hidden())
+        .toList();
 
     sb.append(functionName).append("() {\n");
 
@@ -139,11 +145,7 @@ public final class ZshCompletionGenerator {
       StringBuilder sb,
       List<OptionSpec> options,
       List<PositionalParamSpec> positionals) {
-    List<PositionalParamSpec> actionablePositionals = positionals.stream()
-        .filter(p -> !getCompletionAction(p).isEmpty())
-        .toList();
-
-    if (options.isEmpty() && actionablePositionals.isEmpty()) {
+    if (options.isEmpty() && positionals.isEmpty()) {
       return;
     }
 
@@ -153,13 +155,14 @@ public final class ZshCompletionGenerator {
       sb.append("    ").append(formatOption(opt)).append(" \\\n");
     }
 
-    for (int i = 0; i < actionablePositionals.size(); i++) {
-      PositionalParamSpec param = actionablePositionals.get(i);
-      String trailing = (i < actionablePositionals.size() - 1) ? " \\" : "";
+    // Describe arguments without candidates too, so _arguments can complete options after them.
+    for (int i = 0; i < positionals.size(); i++) {
+      PositionalParamSpec param = positionals.get(i);
+      String trailing = (i < positionals.size() - 1) ? " \\" : "";
       sb.append("    ").append(formatPositional(param)).append(trailing).append("\n");
     }
 
-    if (actionablePositionals.isEmpty()) {
+    if (positionals.isEmpty()) {
       int lastBackslash = sb.lastIndexOf(" \\");
       if (lastBackslash >= 0) {
         sb.delete(lastBackslash, lastBackslash + 2);
@@ -171,6 +174,13 @@ public final class ZshCompletionGenerator {
     String[] names = opt.names();
     String desc = getFirstLine(opt.description());
     String argSpec = getOptionArgSpec(opt);
+    List<String> exclusions = new ArrayList<>();
+    ArgGroupSpec group = opt.group();
+    if (group != null && group.exclusive()) {
+      for (PositionalParamSpec param : group.positionalParameters()) {
+        exclusions.add(Integer.toString(param.index().min() + 1));
+      }
+    }
 
     String shortName = null;
     String longName = null;
@@ -183,15 +193,17 @@ public final class ZshCompletionGenerator {
     }
 
     if (shortName != null && longName != null) {
-      String exclusion = "'(" + shortName + " " + longName + ")'";
-      return exclusion + "{" + shortName + "," + longName + (argSpec.isEmpty() ? "" : "=") + "}"
+      exclusions.add(shortName);
+      exclusions.add(longName);
+      return formatExclusions(exclusions) + "{" + shortName + "," + longName
+          + (argSpec.isEmpty() ? "" : "=") + "}"
           + "'[" + escape(desc) + "]" + argSpec + "'";
     } else {
       String name = longName != null ? longName : shortName;
       if (longName != null && !argSpec.isEmpty()) {
         name += "=";
       }
-      return "'" + name + "[" + escape(desc) + "]" + argSpec + "'";
+      return formatExclusions(exclusions) + "'" + name + "[" + escape(desc) + "]" + argSpec + "'";
     }
   }
 
@@ -210,20 +222,29 @@ public final class ZshCompletionGenerator {
   private static String formatPositional(PositionalParamSpec param) {
     String desc = getFirstLine(param.description());
     String action = getCompletionAction(param);
-    boolean optional = param.arity().min() == 0;
-    String spec;
-    if (optional) {
-      spec = "'::" + escape(desc) + ":" + action + "'";
-    } else {
-      spec = "':" + escape(desc) + ":" + action + "'";
+    List<String> exclusions = new ArrayList<>();
+    ArgGroupSpec group = param.group();
+    if (group != null && group.exclusive()) {
+      for (OptionSpec opt : group.options()) {
+        exclusions.addAll(List.of(opt.names()));
+      }
     }
-    return spec;
+    String separator = param.arity().min() == 0 ? "::" : ":";
+    return formatExclusions(exclusions) + "'" + separator + escape(desc) + ":" + action + "'";
+  }
+
+  private static String formatExclusions(List<String> exclusions) {
+    return exclusions.isEmpty() ? "" : "'(" + String.join(" ", exclusions) + ")'";
   }
 
   private static String getCompletionAction(PositionalParamSpec param) {
     if (",".equals(param.splitRegex())
         && param.completionCandidates() instanceof DomainCompletionCandidates) {
-      return "_streamx_complete_domain_list";
+      return "{_streamx_complete_list __complete-domains project}";
+    }
+    if (",".equals(param.splitRegex())
+        && param.completionCandidates() instanceof ClusterIdCompletionCandidates.Project) {
+      return "{_streamx_complete_list __complete-cluster-ids project}";
     }
     return getCompletionAction(param.type(), null, param.completionCandidates());
   }
@@ -273,8 +294,12 @@ public final class ZshCompletionGenerator {
     if (completionCandidates instanceof InvitedEmailCompletionCandidates) {
       return "($(streamx __complete-invited-emails " + ORG_OPTION_VALUE + " 2>/dev/null))";
     }
-    if (completionCandidates instanceof ClusterIdCompletionCandidates) {
-      return "($(streamx __complete-cluster-ids " + ORG_OPTION_VALUE + " 2>/dev/null))";
+    if (completionCandidates instanceof ClusterIdCompletionCandidates clusters) {
+      if (opt != null && ",".equals(opt.splitRegex())) {
+        return "{_streamx_complete_list __complete-cluster-ids org}";
+      }
+      return "($(_streamx_complete_scoped " + CompletionScope.clusterCommand(clusters)
+          + " 2>/dev/null))";
     }
     // Any remaining candidates are a fixed list (e.g. roles); the dynamic ones are handled above.
     if (completionCandidates != null) {

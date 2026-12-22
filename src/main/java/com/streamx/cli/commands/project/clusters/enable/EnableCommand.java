@@ -15,8 +15,8 @@ public class EnableCommand extends ToggleClusterCommand {
   @CommandLine.Parameters(
       index = "0",
       paramLabel = "<clusterId>",
-      description = "Cluster ID, as shown by 'streamx project clusters list'",
-      completionCandidates = ClusterIdCompletionCandidates.class
+      description = "Cluster ID, see 'streamx project clusters list --all'",
+      completionCandidates = ClusterIdCompletionCandidates.Project.class
   )
   String clusterId;
 

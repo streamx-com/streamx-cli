@@ -1,5 +1,7 @@
 package com.streamx.cli.commands.completion;
 
+import com.streamx.cli.platform.ClusterIdCompletionCandidates;
+
 /** Shell helpers for passing the command's selected scope to completion requests. */
 final class CompletionScope {
   private CompletionScope() {
@@ -7,6 +9,17 @@ final class CompletionScope {
 
   static String value(String option) {
     return "\"$(_streamx_completion_value " + option + ")\"";
+  }
+
+  static String clusterCommand(ClusterIdCompletionCandidates candidates) {
+    String org = value("--org");
+    if (candidates instanceof ClusterIdCompletionCandidates.Staged) {
+      return "__complete-cluster-ids --staged " + org + " " + value("--project");
+    }
+    if (candidates instanceof ClusterIdCompletionCandidates.Project) {
+      return "__complete-cluster-ids " + org + " " + value("--project");
+    }
+    return "__complete-cluster-ids " + org;
   }
 
   static String functions(String wordsExpression, String programName) {

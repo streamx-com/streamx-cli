@@ -18,6 +18,15 @@ if [[ "$1" == --child ]]; then
       return 1
     fi
     case "$*" in
+      *__complete-cluster-ids*)
+        local arg excluded candidate
+        for arg in "$@"; do
+          [[ "$arg" == --exclude=* ]] && excluded="${arg#*=}"
+        done
+        for candidate in edge-a edge-b proc; do
+          [[ ",$excluded," != *",$candidate,"* ]] && print -r -- "$candidate"
+        done
+        ;;
       *__complete-domains*) print -l shop shop.example.com other.example.com ;;
       *__complete-org-ids*) print -l so-alpha so-beta other-org ;;
       *__complete-project-ids*) print -l project-one project-two other-project ;;

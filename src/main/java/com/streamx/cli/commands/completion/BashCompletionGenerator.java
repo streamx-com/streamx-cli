@@ -5,6 +5,7 @@ import com.streamx.cli.commands.settings.SettingsSetKeyCompletionCandidates;
 import com.streamx.cli.commands.settings.eventtemplates.NonDefaultTemplateIdCompletionCandidates;
 import com.streamx.cli.commands.settings.eventtemplates.RegisteredTemplateIdCompletionCandidates;
 import com.streamx.cli.commands.settings.eventtemplates.TemplateIdCompletionCandidates;
+import com.streamx.cli.platform.ClusterIdCompletionCandidates;
 import com.streamx.cli.platform.DomainCompletionCandidates;
 import com.streamx.cli.platform.StagedDomainCompletionCandidates;
 import java.util.HashMap;
@@ -52,7 +53,7 @@ public final class BashCompletionGenerator {
             _streamx_complete_scoped "$@"
             return
           fi
-          # Bash replaces the entire word, including the domains before the last comma.
+          # Bash replaces the entire word, including the items before the last comma.
           local selected="${word%,*}"
           _streamx_complete_scoped "$@" --exclude="$selected" | while IFS= read -r candidate; do
             printf '%s,%s\\n' "$selected" "$candidate"
@@ -85,6 +86,9 @@ public final class BashCompletionGenerator {
   }
 
   private static String mapCandidatesToCommand(Iterable<String> candidates) {
+    if (candidates instanceof ClusterIdCompletionCandidates clusters) {
+      return CompletionScope.clusterCommand(clusters);
+    }
     if (candidates instanceof StagedDomainCompletionCandidates) {
       return "__complete-domains --staged " + CompletionScope.value("--org") + " "
           + CompletionScope.value("--project");
@@ -120,6 +124,27 @@ public final class BashCompletionGenerator {
       if (line.contains("COMPREPLY=") && line.contains("${orgId_option_args[@]}")) {
         lines[i] = "      COMPREPLY=( $(compgen -W \"$(_streamx_complete_scoped "
             + "__complete-org-ids 2>/dev/null)\" -- \"${curr_word}\") )";
+      } else if (line.trim().startsWith("local clusterId_option_args=")) {
+        lines[i] = """
+              # Bash can split --clusters=value into separate words at the equals sign.
+              local cluster_option_prefix=""
+              if [[ "$curr_word" == --clusters=* ]]; then
+                # Readline replaces only the value when '=' is a word break, even in Bash 3.
+                [[ "$COMP_WORDBREAKS" == *=* ]] || cluster_option_prefix="--clusters="
+                curr_word="${curr_word#*=}"
+                prev_word="--clusters"
+              elif [[ "$prev_word" == = && "${COMP_WORDS[COMP_CWORD-2]}" == --clusters ]]; then
+                prev_word="--clusters"
+              elif [[ "$prev_word" == --clusters && "$curr_word" == = ]]; then
+                curr_word=""
+              fi
+            """.stripTrailing();
+      } else if (line.contains("COMPREPLY=") && line.contains("${clusterId_option_args[@]}")) {
+        lines[i] = "      compopt -o nospace 2>/dev/null || :\n"
+            + "      COMPREPLY=( $(compgen -W \"$(_streamx_complete_list \"$curr_word\" "
+            + "__complete-cluster-ids " + CompletionScope.value("--org")
+            + " 2>/dev/null)\" -- \"${curr_word}\") )\n"
+            + "      COMPREPLY=( \"${COMPREPLY[@]/#/$cluster_option_prefix}\" )";
       } else if (line.contains("COMPREPLY=") && line.contains("${projectId_option_args[@]}")) {
         lines[i] = "      COMPREPLY=( $(compgen -W \"$(_streamx_complete_scoped "
             + "__complete-project-ids " + CompletionScope.value("--org")
@@ -132,6 +157,31 @@ public final class BashCompletionGenerator {
       }
       if (currentFunction == null) {
         continue;
+      }
+      if (currentFunction.endsWith("_project_clusters_set")
+          && line.trim().equals("if [[ \"${curr_word}\" == -* ]]; then")) {
+        lines[i] = """
+              # --clear and the list of cluster IDs are mutually exclusive.
+              local clear_selected=false index word
+              for ((index=1; index<COMP_CWORD; index++)); do
+                word="${COMP_WORDS[index]}"
+                if [[ "$arg_opts" == *"'$word'"* ]]; then
+                  ((index+=1))
+                  [[ "${COMP_WORDS[index]}" == = ]] && ((index+=1))
+                elif [[ "$word" == --clear ]]; then
+                  clear_selected=true
+                  break
+                fi
+              done
+              if [[ "$curr_word" == -* ]]; then
+                if [[ "$clear_selected" == true ]] ||
+                    (( $(currentPositionalIndex "set" "$arg_opts" "$flag_opts") > 0 )); then
+                  flag_opts="${flag_opts//"'--clear'"/}"
+                fi
+              elif [[ "$clear_selected" == true ]]; then
+                return
+              fi
+            """ + line;
       }
       String completionCmd = functionToCommand.get(currentFunction);
       if (completionCmd == null) {

@@ -14,6 +14,66 @@ import org.junit.jupiter.api.Test;
 class BashCompletionIT extends CliBaseIT {
 
   @Test
+  void shouldCompleteClustersForTheSelectedProjectAndOrganization() throws Exception {
+    runBash("""
+        check _picocli_streamx_project_clusters_enable 'edge-a edge-b' \
+          streamx project clusters enable --org so-alpha --project project-one ed
+        [[ "$(cat "$CALL_LOG")" == '<__complete-cluster-ids><so-alpha><project-one>' ]] || exit 1
+        : > "$CALL_LOG"
+        check _picocli_streamx_project_clusters_disable 'edge-a edge-b' \
+          streamx project clusters disable --context team ed
+        [[ "$(cat "$CALL_LOG")" == \
+          '<--context><team><__complete-cluster-ids><--staged><><>' ]] || exit 1
+        : > "$CALL_LOG"
+        check _picocli_streamx_project_clusters_set 'proc,edge-a proc,edge-b' \
+          streamx project clusters set --org=so-alpha --project=project-one proc,ed
+        [[ "$(cat "$CALL_LOG")" == \
+          '<__complete-cluster-ids><so-alpha><project-one><--exclude=proc>' ]] || exit 1
+        : > "$CALL_LOG"
+        check _picocli_streamx_project_create 'edge-a edge-b' \
+          streamx project create --org so-alpha --clusters ed
+        [[ "$(cat "$CALL_LOG")" == '<__complete-cluster-ids><so-alpha>' ]] || exit 1
+        """);
+  }
+
+  @Test
+  void shouldCompleteClusterOptionWithAnEqualsSign() throws Exception {
+    runBash("""
+        check _picocli_streamx_project_create 'edge-a edge-b proc' \
+          streamx project create shop --org so-alpha --clusters =
+        [[ "$(cat "$CALL_LOG")" == '<__complete-cluster-ids><so-alpha>' ]] || exit 1
+        : > "$CALL_LOG"
+        check _picocli_streamx_project_create 'proc,edge-a proc,edge-b' \
+          streamx project create shop --org so-alpha --clusters = proc,
+        [[ "$(cat "$CALL_LOG")" == '<__complete-cluster-ids><so-alpha><--exclude=proc>' ]] || exit 1
+        : > "$CALL_LOG"
+        check _picocli_streamx_project_create 'proc,edge-a proc,edge-b' \
+          streamx project create shop --org so-alpha --clusters=proc,
+        [[ "$(cat "$CALL_LOG")" == '<__complete-cluster-ids><so-alpha><--exclude=proc>' ]] || exit 1
+        : > "$CALL_LOG"
+        COMP_WORDBREAKS="${COMP_WORDBREAKS//=}"
+        check _picocli_streamx_project_create '--clusters=proc,edge-a --clusters=proc,edge-b' \
+          streamx project create shop --org so-alpha --clusters=proc,
+        [[ "$(cat "$CALL_LOG")" == '<__complete-cluster-ids><so-alpha><--exclude=proc>' ]] || exit 1
+        """);
+  }
+
+  @Test
+  void shouldOnlySuggestClearWhenNoClustersAreSelected() throws Exception {
+    runBash("""
+        check _picocli_streamx_project_clusters_set '--clear' \
+          streamx project clusters set --org so-alpha --cl
+        check _picocli_streamx_project_clusters_set '' \
+          streamx project clusters set --clear ed
+        check _picocli_streamx_project_clusters_set '' \
+          streamx project clusters set edge-a --project=project-one --cl
+        check _picocli_streamx_project_clusters_set '--org' \
+          streamx project clusters set --clear --or
+        [[ ! -s "$CALL_LOG" ]] || exit 1
+        """);
+  }
+
+  @Test
   void shouldResolveEachExistingTemplateProviderAtCompletionTime() throws Exception {
     runBash("""
         check _picocli_streamx_publish_event 'custom.page custom.asset' \
@@ -106,6 +166,16 @@ class BashCompletionIT extends CliBaseIT {
           compopt() { :; }
           streamx() {
             printf '<%s>' "$@" >> "$CALL_LOG"
+            if [[ "$*" == *"__complete-cluster-ids"* ]]; then
+              local candidate argument excluded=""
+              for argument in "$@"; do
+                [[ "$argument" == --exclude=* ]] && excluded="${argument#*=}"
+              done
+              for candidate in edge-a edge-b proc; do
+                [[ ",$excluded," != *",$candidate,"* ]] && printf '%s\\n' "$candidate"
+              done
+              return 0
+            fi
             case "${!#}" in
               __complete-template-ids) printf '%s\\n' custom.page custom.asset other.page ;;
               __complete-non-default-template-ids) printf '%s\\n' editable.page ;;

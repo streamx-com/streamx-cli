@@ -23,6 +23,9 @@ public class StubProjectServer implements AutoCloseable {
   private volatile boolean repositoryConnected = true;
   private volatile boolean sshKeyExists;
   private volatile boolean noClusters;
+  private volatile String validationResult = """
+      {"valid":true,"errors":[]}
+      """;
 
   public StubProjectServer() throws IOException {
     this.server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
@@ -57,6 +60,15 @@ public class StubProjectServer implements AutoCloseable {
 
   public void returnNoClusters() {
     this.noClusters = true;
+  }
+
+  public void returnInvalidConfig() {
+    validationResult = """
+        {"valid":false,"errors":[
+          {"field":"/domains/web","message":"Duplicate domain"},
+          {"field":"/clusters/unknown","message":"Unknown cluster"}
+        ]}
+        """;
   }
 
   public void returnNoRepository() {
@@ -96,19 +108,14 @@ public class StubProjectServer implements AutoCloseable {
              "after":{"web":"new.example.com"}}
           ]}
           """);
+    } else if ("POST".equals(method) && path.endsWith("/config/changes/validate")) {
+      respond(exchange, 200, validationResult);
     } else if ("POST".equals(method) && path.endsWith("/config/changes/apply")) {
       respond(exchange, 200, "{\"generation\":8}");
     } else if ("DELETE".equals(method) && path.endsWith("/config/changes")) {
       respond(exchange, 204, "");
     } else if ("PATCH".equals(method) && path.contains("/clusters/")) {
-      String clusterId = path.substring(path.lastIndexOf('/') + 1);
-      if (List.of("processing-eu-central", "edge-us-east").contains(clusterId)) {
-        respond(exchange, 204, "");
-      } else {
-        String message = "Unknown cluster '%s'. Available clusters: edge-us-east, "
-            + "processing-eu-central";
-        respond(exchange, 400, "{\"errorMessage\":\"" + message.formatted(clusterId) + "\"}");
-      }
+      respond(exchange, 204, "");
     } else if ("GET".equals(method) && path.endsWith("/clusters/enabled")) {
       handleEnabledClusters(exchange);
     } else if (path.endsWith("/clusters")) {

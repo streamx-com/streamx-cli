@@ -390,10 +390,6 @@ class ProjectCommandIT extends CliBaseIT {
 
   @Test
   void shouldValidateChangesWithoutApplyingThem() throws Exception {
-    platform.failWith(200, """
-        {"valid":true,"errors":[]}
-        """);
-
     ProcessResult result = config("changes", "validate");
 
     result.assertSuccess();
@@ -403,12 +399,7 @@ class ProjectCommandIT extends CliBaseIT {
 
   @Test
   void shouldReportAllValidationErrorsAndFailForTextAndStructuredOutput() throws Exception {
-    platform.failWith(200, """
-        {"valid":false,"errors":[
-          {"field":"/domains/web","message":"Duplicate domain"},
-          {"field":"/clusters/unknown","message":"Unknown cluster"}
-        ]}
-        """);
+    platform.returnInvalidConfig();
 
     ProcessResult text = config("changes", "validate");
     text.assertExitCode(1);
@@ -449,7 +440,7 @@ class ProjectCommandIT extends CliBaseIT {
   }
 
   @Test
-  void shouldPreviewAndApplyChangesAfterApproval() throws Exception {
+  void shouldApplyValidChangesAfterApproval() throws Exception {
     ProcessResult result = execWithStdin("yes\n", configArgs("changes", "apply"));
 
     result.assertSuccess();
@@ -459,11 +450,29 @@ class ProjectCommandIT extends CliBaseIT {
     assertThat(result.stdout()).contains(msg.projectConfigApplied(8));
     assertThat(platform.getRequests()).containsExactly(
         "GET " + CONFIG_PATH + "/changes",
+        "POST " + CONFIG_PATH + "/changes/validate",
         "POST " + CONFIG_PATH + "/changes/apply");
   }
 
   @Test
+  void shouldReportAllErrorsWithoutPromptingOrApplyingInvalidChanges() throws Exception {
+    platform.returnInvalidConfig();
+
+    ProcessResult result = execWithStdin("yes\n", configArgs("changes", "apply"));
+
+    result.assertExitCode(1);
+    assertThat(result.stdout()).isBlank();
+    assertThat(result.stderr()).containsSubsequence("new.example.com", msg.projectConfigInvalid(),
+        "/domains/web: Duplicate domain", "/clusters/unknown: Unknown cluster")
+        .doesNotContain(msg.projectConfigApplyConfirm(), msg.projectConfigChangesCancelled());
+    assertThat(platform.getRequests()).containsExactly(
+        "GET " + CONFIG_PATH + "/changes",
+        "POST " + CONFIG_PATH + "/changes/validate");
+  }
+
+  @Test
   void shouldPreviewAndDiscardChangesAfterApproval() throws Exception {
+    platform.returnInvalidConfig();
     ProcessResult result = execWithStdin("y\n", configArgs("changes", "discard"));
 
     result.assertSuccess();
@@ -502,8 +511,13 @@ class ProjectCommandIT extends CliBaseIT {
       assertThat(result.stderr().indexOf("Current project: staging"))
           .isLessThan(result.stderr().indexOf("OPERATION"));
       String stagingConfigPath = "/api/v1/organizations/acme/projects/staging/config";
-      assertThat(platform.getRequests()).containsExactly(
-          "GET " + stagingConfigPath + "/changes", method + " " + stagingConfigPath + path);
+      List<String> expected = new ArrayList<>();
+      expected.add("GET " + stagingConfigPath + "/changes");
+      if (operation.equals("apply")) {
+        expected.add("POST " + stagingConfigPath + "/changes/validate");
+      }
+      expected.add(method + " " + stagingConfigPath + path);
+      assertThat(platform.getRequests()).containsExactlyElementsOf(expected);
     } finally {
       clearEnv(PlatformContext.STREAMX_ORG);
       clearEnv(PlatformContext.STREAMX_PROJECT);
@@ -543,7 +557,9 @@ class ProjectCommandIT extends CliBaseIT {
 
     result.assertExitCode(1);
     assertThat(result.stderr()).contains(msg.projectConfigChangesCancelled());
-    assertThat(platform.getRequests()).containsExactly("GET " + CONFIG_PATH + "/changes");
+    assertThat(platform.getRequests()).containsExactly(
+        "GET " + CONFIG_PATH + "/changes",
+        "POST " + CONFIG_PATH + "/changes/validate");
   }
 
   @Test

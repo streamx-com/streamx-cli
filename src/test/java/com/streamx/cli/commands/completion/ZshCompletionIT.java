@@ -20,6 +20,40 @@ class ZshCompletionIT extends CliBaseIT {
   static Path completionDirectory;
 
   @Test
+  void shouldCompleteClustersForTheSelectedProjectAndOrganization() throws Exception {
+    assertCompletion("streamx project clusters enable --org so-alpha --project project-one ed",
+        "<__complete-cluster-ids><so-alpha><project-one>", "edge-a", "edge-b");
+    assertCompletion("streamx project clusters disable --context team ed",
+        "<--context><team><__complete-cluster-ids><--staged><><>", "edge-a", "edge-b");
+    assertCompletion("streamx project clusters set --org=so-alpha --project=project-one proc,ed",
+        "<__complete-cluster-ids><so-alpha><project-one><--exclude=proc>", "edge-a", "edge-b");
+    assertCompletion("streamx project create shop --org so-alpha --clusters ed",
+        "<__complete-cluster-ids><so-alpha>", "edge-a", "edge-b");
+  }
+
+  @Test
+  void shouldCompleteClusterOptionWithAnEqualsSign() throws Exception {
+    String command = "streamx project create shop --org so-alpha --clusters=";
+    assertCompletion(command, "<__complete-cluster-ids><so-alpha>", "edge-a", "edge-b", "proc");
+    assertCompletion(command + "proc,", "<__complete-cluster-ids><so-alpha><--exclude=proc>",
+        "edge-a", "edge-b");
+    assertThat(complete(command + "edge-a,pr").buffer()).isEqualTo(command + "edge-a,proc");
+  }
+
+  @Test
+  void shouldOnlySuggestClearWhenNoClustersAreSelected() throws Exception {
+    assertThat(complete("streamx project clusters set --org so-alpha --cl").matches())
+        .containsExactly("--clear");
+    for (String arguments : List.of("--clear ed", "edge-a --project=project-one --cl")) {
+      CompletionResult result = complete("streamx project clusters set " + arguments);
+      assertThat(result.matches()).as(arguments).isEmpty();
+      assertThat(result.calls()).as(arguments).isEmpty();
+    }
+    assertThat(complete("streamx project clusters set --clear --or").matches())
+        .containsOnly("--org");
+  }
+
+  @Test
   void shouldCompleteIdsAndDomainsForEveryExistingDomainArgument() throws Exception {
     for (String command : List.of("get", "remove", "verify", "get-zone-file")) {
       CompletionResult result = complete("streamx project domains " + command

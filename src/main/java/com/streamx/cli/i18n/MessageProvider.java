@@ -799,8 +799,8 @@ public interface MessageProvider {
       + "Review staged changes with 'streamx project config changes show'.")
   String projectClustersCleared(String projectId);
 
-  @Message(id = 404, value = "Unknown cluster '%s'. Available clusters: %s")
-  String projectClusterUnknown(String clusterId, String available);
+  @Message(id = 404, value = "Enter a cluster ID for each item in the list.")
+  String projectClusterIdRequired();
 
   @Message(id = 405, value = "Could not read SSH private key file '%s': %s")
   String projectSshKeyFileUnreadable(String path, String reason);
@@ -866,7 +866,7 @@ public interface MessageProvider {
   @Message(id = 533, value = "The staged configuration is valid.")
   String projectConfigValid();
 
-  @Message(id = 534, value = "Fix the following errors before applying the changes.")
+  @Message(id = 534, value = "Fix the following errors before applying the changes:")
   String projectConfigInvalid();
 
   @Message(id = 437, value = "Applied project configuration (generation %d)")
